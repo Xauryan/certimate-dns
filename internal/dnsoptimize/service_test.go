@@ -312,3 +312,19 @@ func TestNamedFeedAndQuota(t *testing.T) {
 		t.Fatal("quota error disclosed its URL")
 	}
 }
+
+func TestDynadotDefaultLineAndMinimumTTL(t *testing.T) {
+	target := Target{"dynadot", "account", "example.test"}
+	s := spec()
+	if _, err := normalize(target, target.Zone, s); err != nil || providerLines[target.Provider]["DEF"] != "default" {
+		t.Fatal("missing Dynadot default line")
+	}
+	s.TTL = 299
+	if _, err := normalize(target, target.Zone, s); err == nil {
+		t.Fatal("TTL below minimum accepted")
+	}
+	s.TTL, s.TargetLine = 3600, "CT"
+	if _, err := normalize(target, target.Zone, s); err == nil {
+		t.Fatal("unsupported carrier route accepted")
+	}
+}

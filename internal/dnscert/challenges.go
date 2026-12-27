@@ -256,8 +256,11 @@ func (r *challengeRecord) present(ctx context.Context, app core.App, resolve dns
 			return err
 		}
 		ttl := 600
-		if r.Provider == "namesilo" {
+		switch r.Provider {
+		case "namesilo":
 			ttl = 3600
+		case "dynadot":
+			ttl = 0 // Keep the zone-wide TTL for temporary validation records.
 		}
 		id, err := p.CreateDNSRecord(ctx, r.RemoteZone, dns.RecordInput{Name: r.Name, Type: r.Type, Content: r.Value, TTL: ttl})
 		if err != nil || id == "" {

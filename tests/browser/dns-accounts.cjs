@@ -60,7 +60,7 @@ async function main() {
     await page.goto(origin + "/#/accesses/new?usage=dns-management");
     const cards = page.locator(".ant-card");
     await cards.first().waitFor();
-    assert.equal(await cards.count(), 22);
+    assert.equal(await cards.count(), 23);
     await cards.filter({ hasText: "Hurricane Electric" }).click();
     const field = (name) => page.locator('input[id$="_' + name + '"]:visible');
     await field("name").fill("Created fixture");
@@ -116,13 +116,23 @@ async function main() {
     assert.equal(updates[3].config.signatureMode, "v2");
     assert.equal(Object.hasOwn(updates[3].config, "dnsManagementProxy"), false);
     assert.equal(updates.length, 4);
+    await page.goto(origin + "/#/accesses/new?usage=dns-management");
+    await cards.filter({ hasText: "Dynadot" }).click();
+    await field("name").fill("Dynadot fixture");
+    assert.equal(await field("config_apiKey").getAttribute("type"), "password");
+    await field("config_apiKey").fill("fixture-dynadot-key");
+    await page.getByRole("button", { name: "Submit", exact: true }).click();
+    await cell.waitFor();
+    assert.equal(updates[4].provider, "dynadot");
+    assert.equal(updates[4].config.apiKey, "fixture-dynadot-key");
+    assert.ok(!updates[4].config.apiSecret);
     await page.goto(origin + "/#/accesses/new?usage=dns");
     await cards.getByText("Cloudflare", { exact: true }).click();
     await field("config_apiToken").waitFor();
     assert.equal(await page.getByRole("radio", { name: "Require instance DNS proxy" }).count(), 0);
     assert.ok(!page.url().includes("fixture-"));
     assert.deepEqual(errors, []);
-    console.log("PASS 22 DNS credential choices, HE creation, Cloudflare edits, DNS management proxy modes and DNSMgr V2");
+    console.log("PASS 23 DNS credential choices, key-only Dynadot and HE creation, Cloudflare edits, DNS management proxy modes and DNSMgr V2");
   } finally {
     await browser.close();
   }

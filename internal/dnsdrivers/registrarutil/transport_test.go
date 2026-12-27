@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/certimate-go/certimate/internal/dnsdrivers/dnsla"
+	"github.com/certimate-go/certimate/internal/dnsdrivers/dynadot"
 	"github.com/certimate-go/certimate/internal/dnsdrivers/dynv6"
 	"github.com/certimate-go/certimate/internal/dnsdrivers/namesilo"
 	"github.com/certimate-go/certimate/internal/dnsdrivers/spaceship"
@@ -33,6 +34,7 @@ func TestAccountTransportUsedForInventoryAndGuardedWrites(t *testing.T) {
 		newProvider      func(*domain.Access) (dns.Provider, error)
 	}{
 		{"DNS.LA", "api.dns.la", "1", map[string]any{"apiId": "sample", "apiSecret": "sample"}, dnsla.New},
+		{"Dynadot", "api.dynadot.com", "example.test", map[string]any{"apiKey": "sample"}, dynadot.New},
 		{"dynv6", "dynv6.com", "example.test", map[string]any{"httpToken": "sample"}, dynv6.New},
 		{"NameSilo", "www.namesilo.com", "example.test", map[string]any{"apiKey": "sample"}, namesilo.New},
 		{"Spaceship", "spaceship.dev", "example.test", map[string]any{"apiKey": "sample", "apiSecret": "sample"}, spaceship.New},
@@ -60,7 +62,11 @@ func TestAccountTransportUsedForInventoryAndGuardedWrites(t *testing.T) {
 			if _, err := p.Zones(t.Context(), 1); err == nil || strings.Contains(err.Error(), "synthetic-provider-diagnostic") {
 				t.Fatal("invalid inventory failure")
 			}
-			if _, err := p.DeleteDNSRecord(t.Context(), c.zone, "7"); err == nil || strings.Contains(err.Error(), "synthetic-provider-diagnostic") {
+			id := "7"
+			if c.name == "Dynadot" {
+				id = strings.Repeat("a", 64)
+			}
+			if _, err := p.DeleteDNSRecord(t.Context(), c.zone, id); err == nil || strings.Contains(err.Error(), "synthetic-provider-diagnostic") {
 				t.Fatal("invalid guarded deletion failure")
 			}
 			if calls != 2 {

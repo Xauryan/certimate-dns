@@ -12,6 +12,7 @@ import (
 	bt "github.com/certimate-go/certimate/internal/dnsdrivers/bt"
 	dnsla "github.com/certimate-go/certimate/internal/dnsdrivers/dnsla"
 	dnsmgr "github.com/certimate-go/certimate/internal/dnsdrivers/dnsmgr"
+	dynadot "github.com/certimate-go/certimate/internal/dnsdrivers/dynadot"
 	dynv6 "github.com/certimate-go/certimate/internal/dnsdrivers/dynv6"
 	goedge "github.com/certimate-go/certimate/internal/dnsdrivers/goedge"
 	henet "github.com/certimate-go/certimate/internal/dnsdrivers/henet"
@@ -40,6 +41,7 @@ var additionalProviders = map[string]func(*domain.Access) (dns.Provider, error){
 	"bt":            bt.New,
 	"dnsla":         dnsla.New,
 	"dnsmgr":        dnsmgr.New,
+	"dynadot":       dynadot.New,
 	"dynv6":         dynv6.New,
 	"goedge":        goedge.New,
 	"henet":         henet.New,

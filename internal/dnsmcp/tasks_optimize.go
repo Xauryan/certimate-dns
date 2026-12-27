@@ -57,7 +57,7 @@ func optimizationConfig(args object, z dnsauth.Zone) (optimizeConfig, []dnsoptim
 	if !ok {
 		return c, nil, invalid
 	}
-	c.Mode, ok = number(args, "type", 0, 0, 1)
+	c.Mode, ok = number(args, "type", flag(z.Provider == "dynadot"), 0, 1)
 	if !ok {
 		return c, nil, invalid
 	}
@@ -73,7 +73,7 @@ func optimizationConfig(args object, z dnsauth.Zone) (optimizeConfig, []dnsoptim
 	if !ok {
 		return c, nil, invalid
 	}
-	c.TTL, ok = number(args, "ttl", 600, 1, 604800)
+	c.TTL, ok = number(args, "ttl", defaultRecordTTL(z.Provider), 1, 604800)
 	if !ok {
 		return c, nil, invalid
 	}
@@ -95,9 +95,17 @@ func optimizationConfig(args object, z dnsauth.Zone) (optimizeConfig, []dnsoptim
 	for i := range ranks {
 		ranks[i] = i + 1
 	}
+	lines := []string{"CT", "CU", "CM"}
+	if z.Provider == "dynadot" {
+		if c.Mode != 1 {
+			return c, nil, unsupported
+		}
+		// Only the default line exists. Do not schedule carrier-specific writes.
+		lines = []string{"CT"}
+	}
 	var specs []dnsoptimize.Spec
 	for _, family := range strings.Split(c.Family, ",") {
-		for _, line := range []string{"CT", "CU", "CM"} {
+		for _, line := range lines {
 			target := line
 			if c.Mode == 1 && line == "CT" {
 				target = "DEF"

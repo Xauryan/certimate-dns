@@ -135,7 +135,7 @@ func delegatedAccountProbeAllowed(provider string, config object) bool {
 		return !ok || method == "" || method == "accesskey"
 	case "aliyun", "tencentcloud", "huaweicloud", "baiducloud", "westcn", "volcengine",
 		"jdcloud", "dnsla", "qingcloud", "bt", "cloudflare", "namesilo", "henet", "spaceship",
-		"aliyunesa", "tencenteo", "dynv6":
+		"aliyunesa", "tencenteo", "dynadot", "dynv6":
 		return true
 	default:
 		return false

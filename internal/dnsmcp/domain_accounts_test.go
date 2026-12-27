@@ -200,3 +200,26 @@ func TestInterfaceAccountPersistenceAndScope(t *testing.T) {
 		t.Fatal("incorrect provider list")
 	}
 }
+
+func TestDynadotAccountInputs(t *testing.T) {
+	def := accountDefinitions["dynadot"]
+	fields := accountInputs("dynadot", def)
+	if def.native != "dynadot" || fields["apikey"].(object)["required"] != true || fields["apisecret"].(object)["required"] != false {
+		t.Fatal("incorrect Dynadot credential schema")
+	}
+	cfg, problem := mergeAccountConfig("dynadot", nil, object{"username": "label", "apikey": "synthetic", "proxy": "1"})
+	if problem != nil || cfg["apiKey"] != "synthetic" || cfg["dnsManagementProxy"] != true || !delegatedAccountProbeAllowed("dynadot", cfg) {
+		t.Fatal("key-only API3 configuration was rejected")
+	}
+	cfg, problem = mergeAccountConfig("dynadot", cfg, object{"apisecret": "rest-secret"})
+	if problem != nil || cfg["apiSecret"] != "rest-secret" || cfg["apiKey"] != "synthetic" {
+		t.Fatal("could not add DNS-01 secret")
+	}
+	cfg, problem = mergeAccountConfig("dynadot", cfg, object{"apiKey": "rotated"})
+	if problem != nil || cfg["apiKey"] != "rotated" || cfg["apiSecret"] != "rest-secret" {
+		t.Fatal("rotation lost the DNS-01 secret")
+	}
+	if _, problem = mergeAccountConfig("dynadot", cfg, object{"serverUrl": "https://unexpected.example"}); problem == nil {
+		t.Fatal("accepted an endpoint override")
+	}
+}

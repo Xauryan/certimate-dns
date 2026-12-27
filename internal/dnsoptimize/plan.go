@@ -55,7 +55,7 @@ var providerLines = map[string]map[string]string{
 	"huaweicloud":  {"DEF": "default_view", "CT": "Dianxin", "CU": "Liantong", "CM": "Yidong"},
 	"cloudflare":   {"DEF": "0"}, "aws": {"DEF": ""}, "namesilo": {"DEF": "default"}, "henet": {"DEF": "default"},
 	"powerdns": {"DEF": "default"}, "spaceship": {"DEF": "default"}, "aliyunesa": {"DEF": "0"}, "tencenteo": {"DEF": "Default"},
-	"dnsmgr": {"DEF": "default"}, "goedge": {"DEF": "default"},
+	"dynadot": {"DEF": "default"}, "dnsmgr": {"DEF": "default"}, "goedge": {"DEF": "default"},
 }
 
 var dnsPodNames = map[string]string{"默认": "0", "电信": "10=0", "联通": "10=1", "移动": "10=3"}
@@ -91,7 +91,7 @@ func normalize(t Target, zoneName string, s Spec) (Spec, error) {
 		if s.TTL < 60 || s.TTL > 3600 {
 			return s, domain.ErrInvalidParams
 		}
-	case "henet", "bt":
+	case "henet", "bt", "dynadot":
 		if s.TTL < 300 {
 			return s, domain.ErrInvalidParams
 		}

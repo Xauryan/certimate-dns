@@ -268,7 +268,7 @@ type AccessConfigForDuckDNS struct {
 
 type AccessConfigForDynadot struct {
 	ApiKey    string `json:"apiKey"`
-	ApiSecret string `json:"apiSecret"`
+	ApiSecret string `json:"apiSecret,omitempty"`
 }
 
 type AccessConfigForDynu struct {

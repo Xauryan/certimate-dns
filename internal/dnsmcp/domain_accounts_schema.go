@@ -43,6 +43,7 @@ var accountDefinitions = map[string]accountDefinition{
 	"tencenteo":  {"tencenteo", "腾讯云 EdgeOne", map[string]string{"SecretId": "secretId", "SecretKey": "secretKey", "site_type": "siteType"}},
 	"dnsmgr":     {"dnsmgr", "DNSMgr", map[string]string{"base_url": "serverUrl", "uid": "uid", "key": "apiKey"}},
 	"goedge":     {"goedge", "GoEdge", map[string]string{"base_url": "serverUrl", "accessKeyId": "accessKeyId", "accessKey": "accessKey", "type": "apiRole", "nsClusterId": "nsClusterId", "userId": "userId"}},
+	"dynadot":    {"dynadot", "Dynadot", map[string]string{"apikey": "apiKey", "apisecret": "apiSecret"}},
 	"dynv6":      {"dynv6", "dynv6", map[string]string{"token": "httpToken"}},
 }
 
@@ -65,6 +66,10 @@ func accountInputs(t string, def accountDefinition) object {
 	inputs := object{"proxy": object{"type": "string", "enum": []string{"0", "1"}, "nativeField": "dnsManagementProxy", "required": false, "description": "0 uses a direct connection. 1 selects the administrator-configured DNS proxy. Omit to keep the default transport."}}
 	for legacy, native := range def.fields {
 		required := !slices.Contains([]string{"region", "site_type", "userId", "type"}, legacy)
+		if t == "dynadot" && legacy == "apisecret" {
+			inputs[legacy] = object{"type": "string", "required": false, "nativeField": native, "description": "Only required for ACME DNS-01 (REST v2). DNS management uses the API3 key alone."}
+			continue
+		}
 		inputs[legacy] = object{"type": "string", "required": required, "nativeField": native}
 	}
 	if t == "powerdns" {
@@ -159,7 +164,7 @@ func mergeAccountConfig(t string, original, patch object) (object, *opError) {
 				return nil, unsupported
 			}
 			continue
-		case (t == "cloudflare" && key == "email") || (t == "namesilo" && key == "username"):
+		case (t == "cloudflare" && key == "email") || ((t == "namesilo" || t == "dynadot") && key == "username"):
 			continue // not used by the provider's token API
 		case t == "powerdns" && (key == "ip" || key == "port"):
 			continue

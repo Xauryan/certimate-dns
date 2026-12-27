@@ -139,3 +139,28 @@ func TestTaskOptimizeGroupsScopedBeforePaging(t *testing.T) {
 		t.Fatalf("unauthorized group %v", prob)
 	}
 }
+
+func TestDynadotDefaultLineOnly(t *testing.T) {
+	z := dnsauth.Zone{Name: "example.test", Provider: "dynadot"}
+	cfg, specs, problem := optimizationConfig(object{"rr": "cdn"}, z)
+	if problem != nil || cfg.TTL != 3600 || len(specs) != 1 || specs[0].SourceLine != "CT" || specs[0].TargetLine != "DEF" {
+		t.Fatal("Dynadot optimization should only target the default line")
+	}
+	if _, _, problem := optimizationConfig(object{"rr": "cdn", "type": float64(0)}, z); problem == nil {
+		t.Fatal("carrier-specific optimization accepted")
+	}
+	for _, ttl := range []int{0, 300, 299} {
+		args := object{"name": "www", "type": "A", "value": "192.0.2.1"}
+		if ttl != 0 {
+			args["ttl"] = float64(ttl)
+		}
+		writes, problem := createWrites(z, args, false)
+		if ttl == 299 {
+			if problem == nil {
+				t.Fatal("accepted invalid zone TTL")
+			}
+		} else if problem != nil || len(writes) != 1 || writes[0].input.TTL != ttl {
+			t.Fatalf("incorrect zone TTL for %d: %v", ttl, problem)
+		}
+	}
+}

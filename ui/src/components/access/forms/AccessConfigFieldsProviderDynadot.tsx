@@ -24,7 +24,7 @@ const AccessConfigFormFieldsProviderDynadot = () => {
         rules={[formRule]}
         tooltip={<span dangerouslySetInnerHTML={{ __html: t("access.form.dynadot_api_key.tooltip") }}></span>}
       >
-        <Input autoComplete="new-password" placeholder={t("access.form.dynadot_api_key.placeholder")} />
+        <Input.Password autoComplete="new-password" placeholder={t("access.form.dynadot_api_key.placeholder")} />
       </Form.Item>
 
       <Form.Item
@@ -52,7 +52,7 @@ const getSchema = ({ i18n = getI18n() }: { i18n: ReturnType<typeof getI18n> }) =
 
   return z.object({
     apiKey: z.string().nonempty(),
-    apiSecret: z.string().nonempty(),
+    apiSecret: z.string().optional(),
   });
 };
 

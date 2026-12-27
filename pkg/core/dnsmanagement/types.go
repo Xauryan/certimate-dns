@@ -69,6 +69,6 @@ type Provider interface {
 
 // SupportedProviders lists account types with a registered management adapter.
 func SupportedProviders() []string {
-	return []string{"aliyun", "aliyunesa", "aws", "baiducloud", "bt", "cloudflare", "dnsla", "dnsmgr", "dynv6", "goedge", "henet", "huaweicloud", "jdcloud", "namesilo", "powerdns", "qingcloud", "spaceship", "technitiumdns", "tencentcloud", "tencenteo", "volcengine", "westcn"}
+	return []string{"aliyun", "aliyunesa", "aws", "baiducloud", "bt", "cloudflare", "dnsla", "dnsmgr", "dynadot", "dynv6", "goedge", "henet", "huaweicloud", "jdcloud", "namesilo", "powerdns", "qingcloud", "spaceship", "technitiumdns", "tencentcloud", "tencenteo", "volcengine", "westcn"}
 }
 func IsSupportedProvider(id string) bool { return slices.Contains(SupportedProviders(), id) }

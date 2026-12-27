@@ -653,12 +653,12 @@
     "dynadot_api_key": {
       "label": "Dynadot API Key",
       "placeholder": "请输入 Dynadot API Key",
-      "tooltip": "这是什么？请参阅 <a href=\"https://www.dynadot.com/zh/domain/api-document\" target=\"_blank\">https://www.dynadot.com/zh/domain/api-document</a>"
+      "tooltip": "DNS 解析管理使用 API3，只需填写 API Key。 这是什么？请参阅 <a href=\"https://www.dynadot.com/zh/domain/api-commands\" target=\"_blank\">https://www.dynadot.com/zh/domain/api-commands</a>"
     },
     "dynadot_api_secret": {
       "label": "Dynadot API Secret",
       "placeholder": "请输入 Dynadot API Secret",
-      "tooltip": "这是什么？请参阅 <a href=\"https://www.dynadot.com/zh/domain/api-document\" target=\"_blank\">https://www.dynadot.com/zh/domain/api-document</a>"
+      "tooltip": "仅使用 DNS 解析管理时可留空。ACME DNS-01 验证需要 REST v2 的 API Key 和 API Secret。 这是什么？请参阅 <a href=\"https://www.dynadot.com/zh/domain/api-document\" target=\"_blank\">https://www.dynadot.com/zh/domain/api-document</a>"
     },
     "dynu_api_key": {
       "label": "Dynu API Key",

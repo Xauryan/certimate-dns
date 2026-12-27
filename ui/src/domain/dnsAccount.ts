@@ -10,6 +10,7 @@ export const dnsAccountProviderLabels: ReadonlyMap<string, string> = new Map([
   [ACCESS_PROVIDERS.CLOUDFLARE, "dns.providers.cloudflare"],
   [ACCESS_PROVIDERS.DNSLA, "provider.dnsla"],
   [ACCESS_PROVIDERS.DNSMGR, "provider.dnsmgr"],
+  [ACCESS_PROVIDERS.DYNADOT, "provider.dynadot"],
   [ACCESS_PROVIDERS.DYNV6, "provider.dynv6"],
   [ACCESS_PROVIDERS.GOEDGE, "provider.goedge"],
   [ACCESS_PROVIDERS.HENET, "provider.henet"],

@@ -12,7 +12,7 @@ import (
 var providers = map[string]string{
 	"aliyun": "aliyun", "aliyunesa": "aliyunesa", "aws": "aws", "baidu": "baiducloud",
 	"bt": "bt", "cloudflare": "cloudflare", "dnsla": "dnsla", "dnsmgr": "dnsmgr",
-	"dnspod": "tencentcloud", "dynv6": "dynv6", "goedge": "goedge", "henet": "henet",
+	"dnspod": "tencentcloud", "dynadot": "dynadot", "dynv6": "dynv6", "goedge": "goedge", "henet": "henet",
 	"huawei": "huaweicloud", "huoshan": "volcengine", "jdcloud": "jdcloud", "namesilo": "namesilo",
 	"powerdns": "powerdns", "qingcloud": "qingcloud", "spaceship": "spaceship",
 	"technitium": "technitiumdns", "tencenteo": "tencenteo", "west": "westcn",
@@ -28,7 +28,7 @@ func nativeProvider(name string) string {
 
 func zoneIdentity(provider string, z Zone) (string, error) {
 	switch provider {
-	case "aliyun", "dnspod", "baidu", "dynv6", "huoshan", "namesilo", "qingcloud", "spaceship", "technitium", "west":
+	case "aliyun", "dnspod", "baidu", "dynadot", "dynv6", "huoshan", "namesilo", "qingcloud", "spaceship", "technitium", "west":
 		return z.Name, nil
 	case "cloudflare":
 		if !cfID.MatchString(z.ProviderID) {

@@ -2,6 +2,7 @@ package certifiers
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/certimate-go/certimate/internal/domain"
 	"github.com/certimate-go/certimate/pkg/core"
@@ -14,6 +15,10 @@ func init() {
 		credentials := domain.AccessConfigForDynadot{}
 		if err := xmaps.Populate(options.ProviderAccessConfig, &credentials); err != nil {
 			return nil, fmt.Errorf("failed to populate provider access config: %w", err)
+		}
+
+		if strings.TrimSpace(credentials.ApiKey) == "" || strings.TrimSpace(credentials.ApiSecret) == "" {
+			return nil, fmt.Errorf("Dynadot DNS-01 requires both apiKey and apiSecret for REST v2")
 		}
 
 		provider, err := chlgimpl.NewChallenger(&chlgimpl.ChallengerConfig{

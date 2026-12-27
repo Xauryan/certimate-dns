@@ -24,7 +24,7 @@ type Plan = { name: string; type: string; line: string; ttl: number; desired: st
 type Run = { id: number; started: number; task: string; actor: string; status: string; snapshot: string };
 const lines = ["DEF", "CT", "CU", "CM"];
 const carrierProviders = ["aliyun", "tencentcloud", "huaweicloud", "westcn", "dnsla", "volcengine", "baiducloud", "jdcloud", "bt", "qingcloud"];
-const defaultProviders = ["cloudflare", "aws", "namesilo", "henet", "powerdns", "spaceship", "aliyunesa", "tencenteo", "dnsmgr", "goedge"];
+const defaultProviders = ["cloudflare", "aws", "dynadot", "namesilo", "henet", "powerdns", "spaceship", "aliyunesa", "tencenteo", "dnsmgr", "goedge"];
 const sources = ["xingpingcn", "hostmonit", "wetest"];
 const networks = ["cloudflare", "cloudfront", "gcore", "edgeone"];
 const options = (values: string[]) => values.map((value) => ({ value, label: value }));
@@ -79,7 +79,7 @@ function Panel({ provider, access, zone, onApplied, zh, initialTab }: Props & { 
     sourceLine: "CT",
     targetLine: "DEF",
     ranks: [],
-    ttl: 600,
+    ttl: provider === "dynadot" ? 3600 : 600,
     replaceCname: false,
   });
   const [spec, setSpec] = useState(initial);
@@ -287,8 +287,8 @@ function Panel({ provider, access, zone, onApplied, zh, initialTab }: Props & { 
           </Space.Compact>
         </Form.Item>
         <Space wrap align="start">
-          <Form.Item label="TTL">
-            <InputNumber value={spec.ttl} min={1} max={604800} precision={0} onChange={(ttl) => update({ ttl: ttl ?? 0 })} />
+          <Form.Item label="TTL" extra={provider === "dynadot" ? (zh ? "修改 TTL 会影响整个 Dynadot 区域。" : "TTL changes affect the entire Dynadot zone.") : undefined}>
+            <InputNumber value={spec.ttl} min={provider === "dynadot" ? 300 : 1} max={604800} precision={0} onChange={(ttl) => update({ ttl: ttl ?? 0 })} />
           </Form.Item>
           <Form.Item label={label("更新间隔（分钟）", "Interval (minutes)")}>
             <InputNumber value={interval} min={10} max={10080} precision={0} onChange={(v) => setInterval(v ?? 0)} />

@@ -201,8 +201,16 @@ func inputForRecord(z dnsauth.Zone, name, typ, value string, ttl int) (dns.Recor
 	return input, nil
 }
 
+func defaultRecordTTL(provider string) int {
+	if provider == "dynadot" {
+		caps, _ := dns.ProviderCapabilities(provider)
+		return caps.DefaultTTL
+	}
+	return 600
+}
+
 func createWrites(z dnsauth.Zone, args object, batch bool) ([]recordWrite, *opError) {
-	ttl, ok := number(args, "ttl", 600, 0, math.MaxInt32)
+	ttl, ok := number(args, "ttl", defaultRecordTTL(z.Provider), 0, math.MaxInt32)
 	if !ok {
 		return nil, invalid
 	}
@@ -278,6 +286,9 @@ func createWrites(z dnsauth.Zone, args object, batch bool) ([]recordWrite, *opEr
 		input, problem := inputForRecord(z, item[0], typ, item[1], ttl)
 		if problem != nil {
 			return nil, problem
+		}
+		if _, specified := args["ttl"]; !specified && z.Provider == "dynadot" {
+			input.TTL = 0 // Preserve an existing zone-wide TTL.
 		}
 		input.Line, input.Description = line, remark
 		if _, exists := args["weight"]; exists && caps.Weight {

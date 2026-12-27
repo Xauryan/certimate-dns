@@ -12,6 +12,8 @@ type RecordEditCapabilities struct {
 	Rename   bool `json:"rename"`
 	Retype   bool `json:"retype"`
 	Priority bool `json:"priority"`
+	// ZoneTTL indicates that the provider stores one TTL for the entire zone.
+	ZoneTTL bool `json:"zoneTTL,omitempty"`
 	// PresentationTXT identifies providers that expose TXT in DNS presentation format.
 	PresentationTXT bool `json:"presentationTXT,omitempty"`
 }

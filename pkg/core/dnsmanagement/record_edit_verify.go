@@ -93,8 +93,13 @@ func ReplaceVerified(ctx context.Context, p Provider, zoneID, zoneName string, p
 	}
 
 	writeCtx, stop := context.WithTimeout(ctx, 20*time.Second)
-	reported, _ := editor.ReplaceDNSRecord(writeCtx, zoneID, prior, desired)
+	reported, writeErr := editor.ReplaceDNSRecord(writeCtx, zoneID, prior, desired)
 	stop()
+	// A whole-zone adapter checks rows that may not be exposed by DNSRecords.
+	// A partial public inventory cannot override a failed complete readback.
+	if errors.Is(writeErr, ErrRecordEditUncertain) {
+		return "", ErrRecordEditUncertain
+	}
 	// Some APIs report an error even when a change took effect. Readback alone
 	// determines whether to acknowledge the replacement.
 	for _, wait := range []time.Duration{0, 150 * time.Millisecond, 450 * time.Millisecond} {
@@ -108,7 +113,7 @@ func ReplaceVerified(ctx context.Context, p Provider, zoneID, zoneName string, p
 		if err != nil {
 			continue
 		}
-		if after.matches == 1 && !after.collidesWithOtherCandidate && siblingsPreserved(before, after, prior.ID, after.match.ID) && (reported == "" || reported == after.match.ID) &&
+		if after.matches == 1 && !after.collidesWithOtherCandidate && siblingsPreserved(before, after, prior.ID, after.match.ID, caps.ZoneTTL) && (reported == "" || reported == after.match.ID) &&
 			(after.match.ID == prior.ID || !after.hasPrior && !before.ids[after.match.ID]) {
 			if !authorized() {
 				return "", ErrRecordEditUncertain
@@ -199,13 +204,16 @@ func inspectEdit(ctx context.Context, p Provider, zoneID, zoneName string, prior
 
 // Native updates can operate on entire record sets. A lost sibling makes the
 // update inconclusive even if the replacement itself is visible.
-func siblingsPreserved(before, after editInventory, oldID, newID string) bool {
+func siblingsPreserved(before, after editInventory, oldID, newID string, zoneTTL bool) bool {
 	if len(before.affected) != len(after.affected) {
 		return false
 	}
 	for id, r := range before.affected {
 		if id == oldID {
 			continue
+		}
+		if zoneTTL {
+			r.TTL = after.match.TTL
 		}
 		current, ok := after.affected[id]
 		if id == newID || !ok || !sameEditState(r, current) {

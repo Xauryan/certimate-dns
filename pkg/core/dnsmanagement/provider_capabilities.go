@@ -41,6 +41,10 @@ var providerCapabilities = map[string]Capabilities{
 		Types: strings.Fields("A AAAA CNAME NS TXT MX SRV CAA REDIRECT_URL FORWARD_URL"), PriorityTypes: []string{"MX"},
 		MinTTL: 1, MaxTTL: math.MaxInt32, DefaultTTL: 600, Line: true, Weight: true, Description: true,
 	},
+	"dynadot": {
+		Types: strings.Fields("A AAAA CNAME TXT MX SRV REDIRECT_URL FORWARD_URL"), PriorityTypes: []string{"MX"},
+		MinTTL: 300, MaxTTL: math.MaxInt32, DefaultTTL: 3600,
+	},
 	"dynv6": {
 		Types: strings.Fields("A AAAA CNAME TXT SPF MX SRV CAA"), PriorityTypes: []string{"MX"},
 		MinTTL: 600, MaxTTL: 600, DefaultTTL: 600,

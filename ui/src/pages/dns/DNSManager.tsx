@@ -86,6 +86,7 @@ function RecordList({ base, zone, provider, canWrite, adminAccess, zonePage }: O
   const types = features?.types ?? [];
   const records = base + "/zones/" + encodeURIComponent(zone.id) + "/records";
   const response = useDNSData<RecordPage>(records + "?" + new URLSearchParams({ page: String(page), name: filter }), revision);
+  const defaultTTL = provider === "dynadot" ? (response?.data?.result[0]?.ttl ?? features?.defaultTTL) : features?.defaultTTL;
   const edit = editor && editor !== "new" ? editor.edit : undefined;
   const refresh = () => setRevision((value) => value + 1);
 
@@ -261,7 +262,7 @@ function RecordList({ base, zone, provider, canWrite, adminAccess, zonePage }: O
             id="dns-record-editor"
             layout="vertical"
             preserve={false}
-            initialValues={editor === "new" ? { type: types[0], ttl: features?.defaultTTL } : editor.fields}
+            initialValues={editor === "new" ? { type: types[0], ttl: defaultTTL } : editor.fields}
             onFinish={save}
           >
             <Form.Item name="type" label={t("dns.type")} rules={[{ required: true }]}>
@@ -311,7 +312,7 @@ function RecordList({ base, zone, provider, canWrite, adminAccess, zonePage }: O
             <Form.Item
               name="ttl"
               label="TTL"
-              extra={ttlHelp}
+              extra={provider === "dynadot" ? t("dns.dynadotTTL") + " " + ttlHelp : ttlHelp}
               rules={[
                 { required: true },
                 {

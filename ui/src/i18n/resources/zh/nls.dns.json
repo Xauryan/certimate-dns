@@ -48,6 +48,7 @@
   "priority": "优先级",
   "description": "备注",
   "weight": "权重",
+  "dynadotTTL": "Dynadot 的 TTL 由整个区域共用，修改后会影响全部记录。",
   "ttlRange": "TTL 范围为 {{min}} 至 {{max}} 秒。",
   "ttlSpecial": "特殊值：{{values}}。",
   "zoneUnavailable": "此域名不可用，请重新选择。"

@@ -22,10 +22,10 @@ ADMIN_EMAIL = "dns-admin@example.test"
 MEMBER_EMAIL = "dns-member@example.test"
 MEMBERS = "/api/dns-member/zones"
 CATALOG = "/api/dns-catalog"
-# Public Certimate credential IDs for the 22 entries in DNSMgr e0997e98's DnsHelper.
+# Public Certimate credential IDs for the 23 entries in DNSMgr 24c9e1af's DnsHelper.
 DNS_PROVIDERS = {
     "aliyun", "aliyunesa", "aws", "baiducloud", "bt", "cloudflare", "dnsla", "dnsmgr",
-    "dynv6", "goedge", "henet", "huaweicloud", "jdcloud", "namesilo", "powerdns",
+    "dynadot", "dynv6", "goedge", "henet", "huaweicloud", "jdcloud", "namesilo", "powerdns",
     "qingcloud", "spaceship", "technitiumdns", "tencentcloud", "tencenteo", "volcengine", "westcn",
 }
 DNS_COLLECTIONS = {

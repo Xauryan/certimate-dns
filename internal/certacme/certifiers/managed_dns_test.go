@@ -40,3 +40,16 @@ func TestManagedDNSChallengeFactories(t *testing.T) {
 		}
 	}
 }
+
+func TestDynadotDNS01RequiresRESTCredentials(t *testing.T) {
+	factory, err := ACMEDns01Registries.Get(domain.ACMEDns01ProviderTypeDynadot)
+	require.NoError(t, err)
+	for _, secret := range []string{"", "   "} {
+		_, err = factory(&ProviderFactoryOptions{ProviderAccessConfig: map[string]any{"apiKey": "synthetic-api-key", "apiSecret": secret}})
+		require.ErrorContains(t, err, "apiSecret")
+		require.NotContains(t, err.Error(), "synthetic-api-key")
+	}
+	p, err := factory(&ProviderFactoryOptions{ProviderAccessConfig: map[string]any{"apiKey": "synthetic-api-key", "apiSecret": "synthetic-api-secret"}})
+	require.NoError(t, err)
+	require.NotNil(t, p)
+}
