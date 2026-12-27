@@ -1,6 +1,12 @@
 # Certimate DNS 开发基线
 
-本分支基于 Certimate v0.4.38。管理台复用原有授权凭据和证书工作流，并增加 DNS 域名目录、成员授权、解析自动化、商业证书和接口密钥。下文保留项目最初的路线图和验收条件。逐项实现、协议差异及待验能力见[彩虹 DNS 功能对照](dnsmgr-parity.zh-CN.md)。
+本分支已同步 Certimate v0.4.42 及其后 main 的三个提交，当前基线为 `b8890032`。管理台复用原有授权凭据和证书工作流，并增加 DNS 域名目录、成员授权、解析自动化、商业证书和接口密钥。下文保留项目最初的路线图和验收条件。逐项实现、协议差异及待验能力见[彩虹 DNS 功能对照](dnsmgr-parity.zh-CN.md)。
+
+## v0.4.42 同步范围
+
+- Certimate 主线修复了跨平台 FTP 和 SSH 远端路径处理，阿里云 WAF 的 CNAME 接入改为单独更新证书。导入节点继续支持证书库引用。新 URL 默认校验证书与私钥下载的 TLS，旧 URL 节点缺失对应开关时沿用原行为。升级测试覆盖已有分支数据库补做 SSH 和 GoDaddy 配置迁移，并保留显式设置。
+- [DNSMgr #604](https://github.com/netcccyun/dnsmgr/commit/e10581732cf6df4551dd7d2b8bb89225363ab239) 的商业证书算法规则适用于新建草稿和 MCP 的 `cert_order_manage`。RSA 优先 3072，ECC 优先 P-384，不支持时使用该系列可选的最大长度。阿里云还支持 RSA-4096。切换签发商时保留仍受支持的手动选择。密钥类型未变的 MCP 编辑保留原长度。
+- [DNSMgr #605](https://github.com/netcccyun/dnsmgr/commit/24c9e1af7c0950a8d225666fcae5c0748397882a) 增加 Dynadot，管理驱动共 23 个。API3 用 `apiKey` 管理解析，ACME DNS-01 还需 `apiSecret`。只有已使用 Dynadot DNS 的域名可以写入。服务端在进程内按域名串行执行读取、修改、整区写回和复核。TTL 由全区共用，最低 300 秒，缺省 3600 秒。多实例、控制台或其他客户端同时修改同一区域时，进程内锁无法阻止外部写入。
 
 ## 复现基线
 
@@ -43,7 +49,7 @@ CGO_ENABLED=0 go build -mod=readonly -trimpath -o dist/certimate .
 
 ## 源码映射
 
-Certimate 基线提交为 [e23f669](https://github.com/certimate-go/certimate/tree/e23f66928d82c9b1a623e31fcfcd631fca5d7aec)，SDK 子模块随该提交固定为 baf25c1。DNSMgr 的业务参考版本为 [e0997e9](https://github.com/netcccyun/dnsmgr/tree/e0997e98ce348e9771256470bb3cb6820716a903)。
+Certimate 基线提交为 [b8890032](https://github.com/certimate-go/certimate/tree/b8890032e91bcc69a0bcb62d097d9e3fe43f9e52)，SDK 子模块固定为 `baf25c1`。DNSMgr 的业务参考版本为 [24c9e1af](https://github.com/netcccyun/dnsmgr/tree/24c9e1af7c0950a8d225666fcae5c0748397882a)。进程测试另保留 v0.4.38 作为历史升级起点。
 
 | 要做的能力 | DNSMgr 业务参考 | Certimate 中的接入点 |
 | --- | --- | --- |

@@ -1,4 +1,6 @@
-**Certimate DNS** 基于 Certimate v0.4.38，支持 DNS 账号与域名目录、成员授权、批量解析、DDNS 节点管理、定时任务及证书工作流。各服务商的功能、验证结果和缺项见对照表。[本地运行](docs/dns-development.zh-CN.md) · [彩虹 DNS 功能对照](docs/dnsmgr-parity.zh-CN.md) · [迁移指南](docs/dnsmgr-migration.zh-CN.md) · [DDNS 节点接入](cmd/ddns-agent-native/README.md)。
+**Certimate DNS** 已同步 Certimate v0.4.42 及其后 [main 的修复](https://github.com/certimate-go/certimate/commit/b8890032e91bcc69a0bcb62d097d9e3fe43f9e52)（`b8890032`），支持 DNS 账号与域名目录、成员授权、批量解析、DDNS 节点管理、定时任务及证书工作流。各服务商的功能、验证结果和缺项见对照表。[本地运行](docs/dns-development.zh-CN.md) · [彩虹 DNS 功能对照](docs/dnsmgr-parity.zh-CN.md) · [迁移指南](docs/dnsmgr-migration.zh-CN.md) · [DDNS 节点接入](cmd/ddns-agent-native/README.md)。
+
+已对齐 [DNSMgr `24c9e1af`](https://github.com/netcccyun/dnsmgr/tree/24c9e1af7c0950a8d225666fcae5c0748397882a) 的 23 个 DNS 管理驱动。新增的 Dynadot 使用 API3，只需 API Key，整个区域共用一个 TTL。ACME DNS-01 还需要 REST v2 的 API Secret。商业证书订单和 MCP 按签发商能力优先选择 RSA-3072 或 ECDSA P-384，阿里云还可选 RSA-4096（[#604](https://github.com/netcccyun/dnsmgr/commit/e10581732cf6df4551dd7d2b8bb89225363ab239)）。
 
 <h1 align="center">🔒 Certimate</h1>
 
