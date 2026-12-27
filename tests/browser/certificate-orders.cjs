@@ -19,6 +19,11 @@ const { chromium } = require("playwright-core");
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     const account = { id: "account01", name: "Issuer fixture", provider: "aliyun" };
+    const accounts = [
+      account,
+      { id: "account02", name: "Tencent fixture", provider: "tencentcloud" },
+      { id: "account03", name: "UCloud fixture", provider: "ucloud" },
+    ];
     const order = {
       id: "order01",
       accessId: account.id,
@@ -39,7 +44,7 @@ const { chromium } = require("playwright-core");
       async (route) => {
         const req = route.request(),
           path = new URL(req.url()).pathname;
-        if (path === "/api/dnscert/accounts") return route.fulfill({ json: { items: [account] } });
+        if (path === "/api/dnscert/accounts") return route.fulfill({ json: { items: accounts } });
         if (path === "/api/dnscert/zones") return route.fulfill({ json: { items: zones, total: 1 } });
         if (path.startsWith("/api/dnscert/orders/") && path.endsWith("/events")) {
           return route.fulfill({ json: { items: [{ id: 1, created: 1763539200, action: "download", state: "issued", success: true }], total: 1 } });
@@ -78,13 +83,27 @@ const { chromium } = require("playwright-core");
     await page.goto(new URL("#/dns-cert", base).href);
     await page.getByRole("button", { name: "New order", exact: true }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByRole("combobox", { name: "Issuer account" }).click();
-    await page.getByText("Issuer fixture · Alibaba Cloud", { exact: true }).click();
+    const choose = async (field, text) => {
+      await dialog.getByRole("combobox", { name: field }).click();
+      await page.locator(".ant-select-dropdown:visible").getByText(text, { exact: true }).click();
+    };
+    const issuer = "Issuer fixture · Alibaba Cloud";
+    const tencent = "Tencent fixture · Tencent Cloud";
+    const ucloud = "UCloud fixture · UCloud";
+    await choose("Issuer account", tencent);
+    await dialog.getByText("RSA 2048", { exact: true }).waitFor();
+    await choose("Issuer account", issuer);
+    await dialog.getByText("RSA 3072", { exact: true }).waitFor();
+    await choose("Key algorithm", "RSA 4096");
+    await choose("Issuer account", ucloud);
+    await dialog.getByText("RSA 3072", { exact: true }).waitFor();
+    await choose("Key algorithm", "ECDSA P-256");
+    await choose("Issuer account", issuer);
+    await dialog.getByText("ECDSA P-256", { exact: true }).waitFor();
+    await choose("Key algorithm", "RSA 3072");
     await dialog.getByRole("textbox", { name: "Domain name" }).fill("new.example.test");
     await dialog.getByRole("combobox", { name: "Linked DNS zone (optional)" }).click();
     await page.getByText("example.test · dns01", { exact: true }).click();
-    await dialog.getByRole("combobox", { name: "Key algorithm" }).click();
-    await page.getByText("RSA 3072", { exact: true }).click();
     await dialog.getByRole("button", { name: "Save draft" }).click();
     await page
       .getByRole("row", { name: /new.example.test/ })
