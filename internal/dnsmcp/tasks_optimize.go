@@ -12,6 +12,7 @@ import (
 	"github.com/certimate-go/certimate/internal/dnsauth"
 	"github.com/certimate-go/certimate/internal/dnsoptimize"
 	"github.com/certimate-go/certimate/internal/domain"
+	dns "github.com/certimate-go/certimate/pkg/core/dnsmanagement"
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
 )
@@ -57,7 +58,13 @@ func optimizationConfig(args object, z dnsauth.Zone) (optimizeConfig, []dnsoptim
 	if !ok {
 		return c, nil, invalid
 	}
-	c.Mode, ok = number(args, "type", flag(z.Provider == "dynadot"), 0, 1)
+	targets := dnsoptimize.TargetLines(z.Provider)
+	caps, ok := dns.ProviderCapabilities(z.Provider)
+	if !ok || len(targets) == 0 {
+		return c, nil, unsupported
+	}
+	defaultOnly := len(targets) == 1 && targets[0] == "DEF"
+	c.Mode, ok = number(args, "type", flag(defaultOnly), 0, 1)
 	if !ok {
 		return c, nil, invalid
 	}
@@ -73,8 +80,8 @@ func optimizationConfig(args object, z dnsauth.Zone) (optimizeConfig, []dnsoptim
 	if !ok {
 		return c, nil, invalid
 	}
-	c.TTL, ok = number(args, "ttl", defaultRecordTTL(z.Provider), 1, 604800)
-	if !ok {
+	c.TTL, ok = number(args, "ttl", defaultRecordTTL(caps), 1, 604800)
+	if !ok || !caps.AllowsTTL(c.TTL) {
 		return c, nil, invalid
 	}
 	c.Interval, ok = number(args, "interval", 60, 10, 10080)
@@ -96,7 +103,7 @@ func optimizationConfig(args object, z dnsauth.Zone) (optimizeConfig, []dnsoptim
 		ranks[i] = i + 1
 	}
 	lines := []string{"CT", "CU", "CM"}
-	if z.Provider == "dynadot" {
+	if defaultOnly {
 		if c.Mode != 1 {
 			return c, nil, unsupported
 		}

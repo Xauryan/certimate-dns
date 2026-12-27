@@ -92,7 +92,7 @@ func TestTaskScopedQueriesAndHistory(t *testing.T) {
 }
 
 func TestTaskLegacyMappings(t *testing.T) {
-	z := dnsauth.Zone{ID: "zone", Name: "example.test", AccessID: "account", ZoneID: "provider-id"}
+	z := dnsauth.Zone{ID: "zone", Name: "example.test", AccessID: "account", ZoneID: "provider-id", Provider: "aliyun"}
 	a := object{"rr": "www", "recordid": "r1", "recordinfo": object{"Value": "8.8.8.8"}, "switchtime": "2030-11-21T08:25", "value": "1.1.1.1"}
 	d, err := automationDefinition(a, "schedule", z, nil)
 	if err != nil || d.Target.Name != "www.example.test" || d.Target.AccountID != "account" || d.Schedule.At != "2030-11-21T08:25:00+08:00" {
@@ -140,21 +140,29 @@ func TestTaskOptimizeGroupsScopedBeforePaging(t *testing.T) {
 	}
 }
 
-func TestDynadotDefaultLineOnly(t *testing.T) {
+func TestOptimizationDefaultLineOnly(t *testing.T) {
+	for provider, ttl := range map[string]int{"dynadot": 3600, "namesilo": 3600, "cloudflare": 1, "aws": 600, "tencenteo": 300} {
+		z := dnsauth.Zone{Name: "example.test", Provider: provider}
+		cfg, specs, problem := optimizationConfig(object{"rr": "cdn"}, z)
+		if problem != nil || cfg.TTL != ttl || len(specs) != 1 || specs[0].SourceLine != "CT" || specs[0].TargetLine != "DEF" {
+			t.Errorf("%s: %v %v", provider, specs, problem)
+		}
+		if _, _, problem := optimizationConfig(object{"rr": "cdn", "type": float64(0)}, z); problem != unsupported {
+			t.Errorf("%s accepted carrier-specific optimization", provider)
+		}
+	}
+}
+
+func TestDynadotCreateTTL(t *testing.T) {
 	z := dnsauth.Zone{Name: "example.test", Provider: "dynadot"}
-	cfg, specs, problem := optimizationConfig(object{"rr": "cdn"}, z)
-	if problem != nil || cfg.TTL != 3600 || len(specs) != 1 || specs[0].SourceLine != "CT" || specs[0].TargetLine != "DEF" {
-		t.Fatal("Dynadot optimization should only target the default line")
-	}
-	if _, _, problem := optimizationConfig(object{"rr": "cdn", "type": float64(0)}, z); problem == nil {
-		t.Fatal("carrier-specific optimization accepted")
-	}
+	p := planEditor{}
+	p.limits.ZoneTTL = true
 	for _, ttl := range []int{0, 300, 299} {
 		args := object{"name": "www", "type": "A", "value": "192.0.2.1"}
 		if ttl != 0 {
 			args["ttl"] = float64(ttl)
 		}
-		writes, problem := createWrites(z, args, false)
+		writes, problem := createWrites(t.Context(), p, z, args, false)
 		if ttl == 299 {
 			if problem == nil {
 				t.Fatal("accepted invalid zone TTL")

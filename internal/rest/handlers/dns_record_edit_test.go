@@ -144,6 +144,16 @@ func TestNativeRichEditUsesRenderedSnapshotAndLiveGrant(t *testing.T) {
 	}
 	send("GET", "/api/dns/providers", editorToken, nil, 403, 0)
 	send("GET", "/api/dns/providers", adminToken, nil, 200, 0)
+	for provider, count := range map[string]int{"cloudflare": 1, "dynadot": 1, "aliyun": 4, "dynv6": 0} {
+		var caps struct {
+			dns.Capabilities
+			OptimizeLines []string
+		}
+		data := send("GET", "/api/dns/capabilities/"+provider, adminToken, nil, 200, 0)
+		if json.Unmarshal(data, &caps) != nil || !caps.AllowsTTL(caps.DefaultTTL) || len(caps.OptimizeLines) != count || count > 0 && caps.OptimizeLines[0] != "DEF" {
+			t.Fatalf("incorrect TTL or optimization lines for %s: %s", provider, data)
+		}
+	}
 	base := "/api/dns/cloudflare/" + account.Id + "/zones/"
 	records := base + "first/records"
 	get := func(token string) dns.DNSRecord {

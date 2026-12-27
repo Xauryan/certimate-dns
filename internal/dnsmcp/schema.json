@@ -1178,7 +1178,7 @@
       },
       "ttl": {
         "type": "integer",
-        "description": "TTL 默认 600。Dynadot 省略时保留全区 TTL，未设置时默认 3600，最低 300。"
+        "description": "新增时使用服务商默认 TTL。全区共用 TTL 时，省略此项会保留当前值。"
       },
       "mx": {
         "type": "integer",
@@ -1561,7 +1561,7 @@
       },
       "type": {
         "type": "integer",
-        "description": "解析线路类型：0=电信/联通/移动线路，1=默认/联通/移动线路。Dynadot 仅支持 1，使用电信数据更新默认线路。"
+        "description": "解析线路类型：0=电信/联通/移动线路，1=默认/联通/移动线路。仅提供默认线路的服务商使用 1，以电信数据更新默认线路。"
       },
       "cdn_type": {
         "type": "integer",
@@ -1577,7 +1577,7 @@
       },
       "ttl": {
         "type": "integer",
-        "description": "TTL 默认 600。Dynadot 默认 3600，最低 300，全区共用。"
+        "description": "TTL 缺省时使用服务商默认值。Dynadot 默认 3600，最低 300，全区共用。"
       },
       "remark": {
         "type": "string",

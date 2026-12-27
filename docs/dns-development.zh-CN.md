@@ -6,7 +6,7 @@
 
 - Certimate 主线修复了跨平台 FTP 和 SSH 远端路径处理，阿里云 WAF 的 CNAME 接入改为单独更新证书。导入节点继续支持证书库引用。新 URL 默认校验证书与私钥下载的 TLS，旧 URL 节点缺失对应开关时沿用原行为。升级测试覆盖已有分支数据库补做 SSH 和 GoDaddy 配置迁移，并保留显式设置。
 - [DNSMgr #604](https://github.com/netcccyun/dnsmgr/commit/e10581732cf6df4551dd7d2b8bb89225363ab239) 的商业证书算法规则适用于新建草稿和 MCP 的 `cert_order_manage`。RSA 优先 3072，ECC 优先 P-384，不支持时使用该系列可选的最大长度。阿里云还支持 RSA-4096。切换签发商时保留仍受支持的手动选择。密钥类型未变的 MCP 编辑保留原长度。
-- [DNSMgr #605](https://github.com/netcccyun/dnsmgr/commit/24c9e1af7c0950a8d225666fcae5c0748397882a) 增加 Dynadot，管理驱动共 23 个。API3 用 `apiKey` 管理解析，ACME DNS-01 还需 `apiSecret`。只有已使用 Dynadot DNS 的域名可以写入。服务端在进程内按域名串行执行读取、修改、整区写回和复核。TTL 由全区共用，最低 300 秒，缺省 3600 秒。多实例、控制台或其他客户端同时修改同一区域时，进程内锁无法阻止外部写入。
+- [DNSMgr #605](https://github.com/netcccyun/dnsmgr/commit/24c9e1af7c0950a8d225666fcae5c0748397882a) 增加 Dynadot，管理驱动共 23 个。API3 用 `apiKey` 管理解析，ACME DNS-01 还需 `apiSecret`。只有已使用 Dynadot DNS 的域名可以写入。服务端在进程内按域名串行读取、修改和整区写回。普通写入以 API3 回执为准，富编辑由通用编辑器回读核验。重复记录可逐条修改或删除。TTL 由全区共用，设置时最低 300 秒，缺省 3600 秒。多实例、控制台或其他客户端同时修改同一区域时，进程内锁无法阻止外部写入。
 
 ## 复现基线
 

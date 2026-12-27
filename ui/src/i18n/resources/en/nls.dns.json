@@ -48,7 +48,7 @@
   "priority": "Priority",
   "description": "Description",
   "weight": "Weight",
-  "dynadotTTL": "Dynadot uses one TTL for the entire zone. Changes apply to all records.",
+  "zoneTTL": "The entire zone shares one TTL. Changes apply to all records.",
   "ttlRange": "TTL must be between {{min}} and {{max}} seconds.",
   "ttlSpecial": "Special values: {{values}}.",
   "zoneUnavailable": "This zone is unavailable. Select another zone."

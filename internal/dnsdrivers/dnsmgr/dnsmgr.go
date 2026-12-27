@@ -336,7 +336,10 @@ func (p *provider) CreateDNSRecord(ctx context.Context, id string, in dns.Record
 	}); err != nil {
 		return "", err
 	}
-	v := url.Values{"name": {host}, "type": {in.Type}, "value": {in.Content}, "line": {line}, "ttl": {strconv.Itoa(in.TTL)}}
+	v := url.Values{"name": {host}, "type": {in.Type}, "value": {in.Content}, "line": {line}}
+	if in.TTL != 0 || !z.editCapabilities().ZoneTTL {
+		v.Set("ttl", strconv.Itoa(in.TTL))
+	}
 	if in.Description != "" {
 		v.Set("remark", in.Description)
 	}

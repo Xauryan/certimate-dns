@@ -6,7 +6,14 @@ import { Alert, App, Button, Checkbox, Descriptions, Drawer, Form, Input, InputN
 import { dnsRequest } from "@/api/dns";
 import { unwrapErrMsg } from "@/utils/error";
 
-type Props = { provider: string; access: string; zone: { id: string; name: string }; onApplied?: () => void };
+type Props = {
+  provider: string;
+  access: string;
+  zone: { id: string; name: string };
+  targetLines: string[];
+  ttl: { min: number; max: number; initial?: number; notice?: string };
+  onApplied?: () => void;
+};
 type Spec = {
   name: string;
   source: string;
@@ -23,8 +30,6 @@ type Change = { action: string; id?: string; type: string; before?: string; afte
 type Plan = { name: string; type: string; line: string; ttl: number; desired: string[]; changes: Change[]; digest: string };
 type Run = { id: number; started: number; task: string; actor: string; status: string; snapshot: string };
 const lines = ["DEF", "CT", "CU", "CM"];
-const carrierProviders = ["aliyun", "tencentcloud", "huaweicloud", "westcn", "dnsla", "volcengine", "baiducloud", "jdcloud", "bt", "qingcloud"];
-const defaultProviders = ["cloudflare", "aws", "dynadot", "namesilo", "henet", "powerdns", "spaceship", "aliyunesa", "tencenteo", "dnsmgr", "goedge"];
 const sources = ["xingpingcn", "hostmonit", "wetest"];
 const networks = ["cloudflare", "cloudfront", "gcore", "edgeone"];
 const options = (values: string[]) => values.map((value) => ({ value, label: value }));
@@ -64,7 +69,7 @@ function PlanView({ plan, zh }: { plan: Plan; zh: boolean }) {
   );
 }
 
-function Panel({ provider, access, zone, onApplied, zh, initialTab }: Props & { zh: boolean; initialTab: string }) {
+function Panel({ provider, access, zone, targetLines, ttl, onApplied, zh, initialTab }: Props & { zh: boolean; initialTab: string }) {
   const { message } = App.useApp();
   const label = (cn: string, en: string) => (zh ? cn : en);
   const lineLabel = (value: string) =>
@@ -79,7 +84,7 @@ function Panel({ provider, access, zone, onApplied, zh, initialTab }: Props & { 
     sourceLine: "CT",
     targetLine: "DEF",
     ranks: [],
-    ttl: provider === "dynadot" ? 3600 : 600,
+    ttl: ttl.initial ?? 0,
     replaceCname: false,
   });
   const [spec, setSpec] = useState(initial);
@@ -265,7 +270,7 @@ function Panel({ provider, access, zone, onApplied, zh, initialTab }: Props & { 
             <Select
               style={{ width: 155 }}
               value={spec.targetLine}
-              options={lineOptions.filter(({ value }) => value === "DEF" || carrierProviders.includes(provider))}
+              options={lineOptions.filter(({ value }) => targetLines.includes(value))}
               onChange={(targetLine) => update({ targetLine })}
             />
           </Form.Item>
@@ -287,8 +292,8 @@ function Panel({ provider, access, zone, onApplied, zh, initialTab }: Props & { 
           </Space.Compact>
         </Form.Item>
         <Space wrap align="start">
-          <Form.Item label="TTL" extra={provider === "dynadot" ? (zh ? "修改 TTL 会影响整个 Dynadot 区域。" : "TTL changes affect the entire Dynadot zone.") : undefined}>
-            <InputNumber value={spec.ttl} min={provider === "dynadot" ? 300 : 1} max={604800} precision={0} onChange={(ttl) => update({ ttl: ttl ?? 0 })} />
+          <Form.Item label="TTL" extra={ttl.notice}>
+            <InputNumber value={spec.ttl || null} min={ttl.min} max={ttl.max} precision={0} onChange={(value) => update({ ttl: value ?? 0 })} />
           </Form.Item>
           <Form.Item label={label("更新间隔（分钟）", "Interval (minutes)")}>
             <InputNumber value={interval} min={10} max={10080} precision={0} onChange={(v) => setInterval(v ?? 0)} />
@@ -456,7 +461,6 @@ export default function DNSOptimize(props: Props) {
   };
   const zh = i18n.language.toLowerCase().startsWith("zh");
   const title = zh ? "CDN 优选 IP" : "Ranked CDN addresses";
-  if (![...carrierProviders, ...defaultProviders].includes(props.provider)) return null;
   return (
     <>
       <Button onClick={() => setOpen(true)}>{title}</Button>

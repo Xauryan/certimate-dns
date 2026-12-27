@@ -22,15 +22,17 @@ withConsole(async (address) => {
     const methods = [];
     let failNextPatch = true;
     let allowRichEdit = false;
+    let createdTTL;
     await page.route("**/api/**", async (route) => {
       const req = route.request(),
         u = new URL(req.url());
       let data;
       const m = req.method();
-      if (u.pathname === "/api/dns/providers") data = ["cloudflare", "powerdns"];
+      if (u.pathname === "/api/dns/providers") data = ["cloudflare", "powerdns", "dnsmgr"];
       else if (u.pathname === "/api/dns-catalog/accounts")
         data = [
           { id: "testaccess", provider: "cloudflare", name: "Test account", enabled: true },
+          { id: "sharedttl", provider: "dnsmgr", name: "Shared TTL fixture", enabled: true },
           { id: "powerfixture", provider: "powerdns", name: "Second provider", enabled: true },
           { id: "disabledfixture", provider: "cloudflare", name: "Disabled account", enabled: false },
           { id: "unsupportedfixture", provider: "other", name: "Unsupported credential", enabled: true },
@@ -47,7 +49,17 @@ withConsole(async (address) => {
           description: true,
           export: true,
         };
-      else if (u.pathname.endsWith("/advanced/details")) data = { name: zone.name, lines: [{ id: "0", name: "DNS only" }] };
+      else if (u.pathname === "/api/dns/capabilities/dnsmgr") data = { types: ["A"], minTTL: 300, maxTTL: 86400, defaultTTL: 3600, optimizeLines: ["DEF"] };
+      else if (u.pathname.includes("/optimize/")) data = [];
+      else if (u.pathname.includes("/sharedttl/") && u.pathname.endsWith("/records")) {
+        if (m === "GET") {
+          const result = u.searchParams.get("name") ? [] : [{ id, name: "old.example.org", type: "A", content: "192.0.2.3", ttl: 300 }];
+          data = { result, result_info: { page: 1, total_count: result.length }, edit: { zoneTTL: true }, zoneTTL: 300 };
+        } else if (m === "POST") {
+          createdTTL = req.postDataJSON().ttl;
+          data = id;
+        }
+      } else if (u.pathname.endsWith("/advanced/details")) data = { name: zone.name, lines: [{ id: "0", name: "DNS only" }] };
       else if (u.pathname.endsWith("/zones")) data = { result: [zone], result_info: { page: 1, total_count: 1 } };
       else if (u.pathname.endsWith("/export")) data = 'example.org. 300 IN TXT "test"';
       else if (m === "GET") data = { result: records, result_info: { page: 1, total_count: records.length }, edit: { rename: allowRichEdit, retype: allowRichEdit, priority: allowRichEdit } };
@@ -126,7 +138,32 @@ withConsole(async (address) => {
       .click();
     await page.getByRole("cell", { name: "mail.example.org" }).waitFor({ state: "detached" });
     assert.deepEqual(methods, ["POST", "PATCH", "PATCH", "PATCH", "DELETE"]);
+    await page.goto(address + "/#/dns?access=sharedttl&zone=" + zone.id);
+    const oldRow = page.getByRole("cell", { name: "old.example.org" });
+    await oldRow.waitFor();
+    const search = page.locator(".ant-input-search input");
+    await search.fill("no-match");
+    await search.press("Enter");
+    await oldRow.waitFor({ state: "detached" });
+    await page.getByRole("button", { name: /Add record|添加记录/ }).click();
+    modal = page.getByRole("dialog");
+    await modal.getByText(/entire zone|整个区域/).waitFor();
+    assert.equal(await modal.locator("#ttl").inputValue(), "300");
+    await modal.locator("input#name").fill("new.example.org");
+    await modal.locator("textarea").fill("192.0.2.4");
+    await modal.locator("button.ant-btn-primary").click();
+    await modal.waitFor({ state: "hidden" });
+    assert.equal(createdTTL, 300);
+    await page.getByRole("button", { name: /Add record|添加记录/ }).waitFor();
+    await page.getByRole("button", { name: /Ranked CDN addresses|CDN 优选 IP/ }).click();
+    const drawer = page.getByRole("dialog");
+    await drawer.getByText(/entire zone|整个区域/).waitFor();
+    const ttl = drawer.getByRole("spinbutton").first();
+    assert.equal(await ttl.inputValue(), "300");
+    assert.equal(await ttl.getAttribute("aria-valuemin"), "300");
+    await drawer.getByRole("button", { name: /Close|关闭/, exact: true }).click();
     assert.deepEqual(errs, []);
+    console.log("PASS filtered shared TTL record creation and optimizer settings");
     await page.goto(address + "/#/dns?access=disabledfixture");
     await page
       .getByRole("alert")

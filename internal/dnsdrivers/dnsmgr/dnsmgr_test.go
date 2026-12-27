@@ -164,3 +164,31 @@ func TestSignatureModesThroughLocalAPI(t *testing.T) {
 		}
 	}
 }
+
+func TestDelegatedZoneTTLOmission(t *testing.T) {
+	rows := "[]"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/domain/1":
+			fmt.Fprint(w, `{"code":0,"data":{"id":1,"name":"example.test","config":{"recordEdit":{"zoneTTL":true}}}}`)
+		case "/api/record/data/1":
+			fmt.Fprint(w, rows)
+		case "/api/record/add/1":
+			if r.ParseForm() != nil || r.Form.Has("ttl") {
+				t.Error("omitted zone TTL must not be forwarded as an explicit zero")
+			}
+			rows = `[{"RecordId":"abc","Name":"www","Type":"TXT","Value":"added","TTL":300,"Line":"default"}]`
+			fmt.Fprint(w, `{"code":0}`)
+		default:
+			t.Error("unexpected request", r.URL.Path)
+		}
+	}))
+	defer server.Close()
+	p, err := New(&domain.Access{Config: map[string]any{"uid": "2", "apiKey": "synthetic-key", "serverUrl": server.URL}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id, err := p.CreateDNSRecord(t.Context(), "1", dns.RecordInput{Name: "www.example.test", Type: "TXT", Content: "added"}); err != nil || id != "abc" {
+		t.Fatalf("delegated create: %s %v", id, err)
+	}
+}

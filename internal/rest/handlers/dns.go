@@ -12,6 +12,7 @@ import (
 	"github.com/pocketbase/pocketbase/tools/router"
 
 	"github.com/certimate-go/certimate/internal/dnsauth"
+	"github.com/certimate-go/certimate/internal/dnsoptimize"
 	"github.com/certimate-go/certimate/internal/domain"
 	"github.com/certimate-go/certimate/internal/rest/resp"
 	dnsmodel "github.com/certimate-go/certimate/pkg/core/dnsmanagement"
@@ -25,11 +26,15 @@ func BindDNS(admin, authenticated *router.RouterGroup[*core.RequestEvent], resol
 	h := dnsHandler{resolve}
 	admin.GET("/dns/providers", func(e *core.RequestEvent) error { return resp.Ok(e, dnsmodel.SupportedProviders()) })
 	authenticated.GET("/dns/capabilities/{provider}", func(e *core.RequestEvent) error {
-		caps, ok := dnsmodel.ProviderCapabilities(e.Request.PathValue("provider"))
+		provider := e.Request.PathValue("provider")
+		caps, ok := dnsmodel.ProviderCapabilities(provider)
 		if !ok {
 			return resp.Err(e, domain.ErrRecordNotFound)
 		}
-		return resp.Ok(e, caps)
+		return resp.Ok(e, struct {
+			dnsmodel.Capabilities
+			OptimizeLines []string `json:"optimizeLines"`
+		}{caps, dnsoptimize.TargetLines(provider)})
 	})
 	admin.GET("/dns/{provider}/{access}/zones", h.zones)
 	dns := authenticated.Group("/dns/{provider}/{access}/zones/{zone}")

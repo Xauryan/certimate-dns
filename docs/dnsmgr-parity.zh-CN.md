@@ -93,9 +93,9 @@
 | [dynv6（dynv6）](https://github.com/netcccyun/dnsmgr/blob/24c9e1af7c0950a8d225666fcae5c0748397882a/app/lib/dns/dynv6.php) | 注册表未标注可选项 | [dynv6](../pkg/core/certifier/challengers/dns01/dynv6/) | [实现](../internal/dnsdrivers/dynv6/provider.go) · [用例](../internal/dnsdrivers/dynv6/provider_test.go)。域内记录操作，TTL 固定 600。 |
 | [Dynadot（dynadot）](https://github.com/netcccyun/dnsmgr/blob/24c9e1af7c0950a8d225666fcae5c0748397882a/app/lib/dns/dynadot.php) | 客户端分页、显性与隐性 URL 转发 | [dynadot](../pkg/core/certifier/challengers/dns01/dynadot/) | [实现](../internal/dnsdrivers/dynadot/provider.go) · [写回用例](../internal/dnsdrivers/dynadot/provider_test.go) · [异常用例](../internal/dnsdrivers/dynadot/validation_test.go)。支持 A、AAAA、CNAME、TXT、MX、子域 SRV、REDIRECT_URL 和 FORWARD_URL。 |
 
-Dynadot 管理凭据只需 API3 的 `apiKey`，DNS-01 还需要 REST v2 的 `apiSecret`。未使用 Dynadot DNS 的域名不能通过此驱动切换名称服务器。[API3 的 set_dns2](https://www.dynadot.com/domain/api-commands) 整区替换主域最多 20 条、子域合计最多 100 条记录。全区 TTL 最低 300 秒，缺省 3600 秒。普通新增、省略 TTL 的 MCP 写入和临时证书验证记录会尽量沿用当前 TTL，显式设置会改变整个区域。
+Dynadot 管理凭据只需 API3 的 `apiKey`，DNS-01 还需要 REST v2 的 `apiSecret`。未使用 Dynadot DNS 的域名不能通过此驱动切换名称服务器。[API3 的 set_dns2](https://www.dynadot.com/domain/api-commands) 会替换整区记录。新增或在主域与子域之间移动时，目标侧上限为主域 20 条、子域合计 100 条。已有记录超限时仍可读取、原地修改和删除。全区 TTL 设置时最低 300 秒，缺省 3600 秒。记录列表即使筛选为空也返回当前全区 TTL。管理台新增、省略 TTL 的 MCP 新增和临时证书验证记录沿用当前 TTL，显式设置会改变整个区域。
 
-驱动在进程内按域名加锁，保留邮件转发、原有跳转代码和隐性转发标题，写后比对全区。完全重复的记录只读。内容变更后需使用返回的新 ID，迁移时不沿用 DNSMgr 的合成记录 ID。优选 IP 仅支持默认线路。MCP 使用 `type=1`，用电信源数据更新默认线路。
+驱动在进程内按域名加锁，写回时保留邮件转发、原有跳转代码和隐性转发标题。普通写入以 API3 回执为准，富编辑最多回读三次，核验目标记录及关联的同名记录。完全重复的记录按出现顺序编号，可逐条编辑或删除。操作后请刷新列表获取剩余副本的 ID。内容变更后需使用返回的新 ID，迁移时不沿用 DNSMgr 的合成记录 ID。优选 IP 仅支持默认线路。MCP 使用 `type=1`，用电信源数据更新默认线路。
 
 原生记录接口在列表返回 `edit`，富编辑通过 `PATCH /api/dns/{provider}/{access}/zones/{zone}/records/{record}` 重新核对授权、记录快照、同名冲突以及写后状态。在签名 API 的 `POST /api/record/update/{id}` 和 MCP 的 `record_manage` 中使用同一套原生替换校验。仅在确认远端状态后返回实际记录 ID。远端回执不明确时返回冲突或待复核状态，调用方可回读最新记录。[路由用例](../internal/rest/handlers/dns_record_edit_test.go) · [公共校验](../pkg/core/dnsmanagement/record_edit_verify.go)
 

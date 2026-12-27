@@ -201,22 +201,21 @@ func inputForRecord(z dnsauth.Zone, name, typ, value string, ttl int) (dns.Recor
 	return input, nil
 }
 
-func defaultRecordTTL(provider string) int {
-	if provider == "dynadot" {
-		caps, _ := dns.ProviderCapabilities(provider)
+func defaultRecordTTL(caps dns.Capabilities) int {
+	if caps.DefaultTTL > 0 {
 		return caps.DefaultTTL
 	}
-	return 600
+	return max(600, caps.MinTTL)
 }
 
-func createWrites(z dnsauth.Zone, args object, batch bool) ([]recordWrite, *opError) {
-	ttl, ok := number(args, "ttl", defaultRecordTTL(z.Provider), 0, math.MaxInt32)
-	if !ok {
-		return nil, invalid
-	}
+func createWrites(ctx context.Context, p dns.Provider, z dnsauth.Zone, args object, batch bool) ([]recordWrite, *opError) {
 	caps, ok := dns.ProviderCapabilities(z.Provider)
 	if !ok {
 		return nil, unsupported
+	}
+	ttl, ok := number(args, "ttl", defaultRecordTTL(caps), 0, math.MaxInt32)
+	if !ok {
+		return nil, invalid
 	}
 	line := str(args, "line")
 	if len(line) > 512 {
@@ -270,6 +269,14 @@ func createWrites(z dnsauth.Zone, args object, batch bool) ([]recordWrite, *opEr
 	if len(inputs) == 0 || len(inputs) > 100 {
 		return nil, invalid
 	}
+	var preserveTTL bool
+	if _, specified := args["ttl"]; !specified {
+		edit, err := dns.RecordEditCapabilitiesForZone(ctx, p, z.ZoneID)
+		if err != nil {
+			return nil, upstream
+		}
+		preserveTTL = edit.ZoneTTL
+	}
 	out := make([]recordWrite, 0, len(inputs))
 	seen := map[[3]string]bool{}
 	for _, item := range inputs {
@@ -287,7 +294,7 @@ func createWrites(z dnsauth.Zone, args object, batch bool) ([]recordWrite, *opEr
 		if problem != nil {
 			return nil, problem
 		}
-		if _, specified := args["ttl"]; !specified && z.Provider == "dynadot" {
+		if preserveTTL {
 			input.TTL = 0 // Preserve an existing zone-wide TTL.
 		}
 		input.Line, input.Description = line, remark
@@ -537,7 +544,7 @@ func mutate(e *core.RequestEvent, p dns.Provider, z dnsauth.Zone, grant scope, a
 		if !slices.Contains(grant.Actions, "record.add") {
 			return nil, denied
 		}
-		changes, problem := createWrites(z, args, action == "batch_add")
+		changes, problem := createWrites(e.Request.Context(), p, z, args, action == "batch_add")
 		if problem != nil {
 			return nil, problem
 		}

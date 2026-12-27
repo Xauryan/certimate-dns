@@ -58,6 +58,18 @@ var providerLines = map[string]map[string]string{
 	"dynadot": {"DEF": "default"}, "dnsmgr": {"DEF": "default"}, "goedge": {"DEF": "default"},
 }
 
+// TargetLines returns the supported destination codes in console display order.
+func TargetLines(provider string) []string {
+	supported := providerLines[provider]
+	result := make([]string, 0, len(supported))
+	for _, line := range lines {
+		if _, ok := supported[line]; ok {
+			result = append(result, line)
+		}
+	}
+	return result
+}
+
 var dnsPodNames = map[string]string{"默认": "0", "电信": "10=0", "联通": "10=1", "移动": "10=3"}
 
 func hostname(name string) (string, error) {
@@ -74,27 +86,10 @@ func hostname(name string) (string, error) {
 }
 func normalize(t Target, zoneName string, s Spec) (Spec, error) {
 	zone, err := hostname(zoneName)
+	caps, _ := dns.ProviderCapabilities(t.Provider)
 	_, supportedLine := providerLines[t.Provider][s.TargetLine]
-	if err != nil || t.Zone == "" || t.Access == "" || providerLines[t.Provider] == nil || !s.feed().valid() || !slices.Contains(lines, s.SourceLine) || !supportedLine || s.TTL < 1 || s.TTL > 604800 || len(s.Ranks) < 1 || len(s.Ranks) > maxRanks {
+	if err != nil || t.Zone == "" || t.Access == "" || !s.feed().valid() || !slices.Contains(lines, s.SourceLine) || !supportedLine || !caps.AllowsTTL(s.TTL) || s.TTL > 604800 || len(s.Ranks) < 1 || len(s.Ranks) > maxRanks {
 		return s, domain.ErrInvalidParams
-	}
-	switch t.Provider {
-	case "cloudflare", "aliyunesa":
-		if s.TTL != 1 && (s.TTL < 30 || s.TTL > 86400) {
-			return s, domain.ErrInvalidParams
-		}
-	case "tencenteo":
-		if s.TTL < 60 || s.TTL > 86400 {
-			return s, domain.ErrInvalidParams
-		}
-	case "spaceship":
-		if s.TTL < 60 || s.TTL > 3600 {
-			return s, domain.ErrInvalidParams
-		}
-	case "henet", "bt", "dynadot":
-		if s.TTL < 300 {
-			return s, domain.ErrInvalidParams
-		}
 	}
 	wildcard := strings.HasPrefix(s.Name, "*.")
 	name, err := hostname(strings.TrimPrefix(s.Name, "*."))

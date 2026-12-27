@@ -32,7 +32,7 @@ withConsole(async (address) => {
       "/api/dns/providers": [zone.provider],
       "/api/dns-catalog/accounts": [{ id: zone.accessId, name: "Cloudflare fixture", provider: zone.provider, enabled: true }],
       ["/api/dns-catalog/domains/" + zone.id]: zone,
-      "/api/dns/capabilities/cloudflare": { types: ["A"], minTTL: 1, maxTTL: 86400, defaultTTL: 1 },
+      "/api/dns/capabilities/cloudflare": { types: ["A"], minTTL: 1, maxTTL: 86400, defaultTTL: 1, optimizeLines: ["DEF"] },
       "/api/dns/cloudflare/access-fixture/zones/provider-zone/optimize/tasks": [],
       "/api/dns/cloudflare/access-fixture/zones/provider-zone/optimize/history": [{ id: 1, status: "failed", started: last.at, actor: "scheduler" }],
     };

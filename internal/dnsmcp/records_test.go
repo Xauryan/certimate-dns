@@ -16,11 +16,11 @@ func TestRecordLegacyShapeAndBoundary(t *testing.T) {
 		t.Fatalf("legacy row %#v", row)
 	}
 	input := object{"record": "www good.example.test\nforeign.test. good.example.test", "type": "CNAME"}
-	if _, problem := createWrites(z, input, true); problem != invalid {
+	if _, problem := createWrites(t.Context(), recordStub{}, z, input, true); problem != invalid {
 		t.Fatal("unexpected batch accepted")
 	}
 	input = object{"name": "@", "type": "MX", "value": "smtp.example.test.", "mx": "20", "remark": "mail"}
-	ch, problem := createWrites(z, input, false)
+	ch, problem := createWrites(t.Context(), recordStub{}, z, input, false)
 	if problem != nil || len(ch) != 1 || ch[0].input.Priority == nil || *ch[0].input.Priority != 20 || ch[0].input.Description != "mail" {
 		t.Fatalf("legacy MX %#v, %v", ch, problem)
 	}
@@ -136,6 +136,25 @@ func TestRecordEditByNameFallback(t *testing.T) {
 		got := recordsByName(z, rows, "www.example.test", typ)
 		if len(got) != 1 || got[0].ID != want {
 			t.Fatalf("%s targets %+v", typ, got)
+		}
+	}
+}
+
+func TestCreateUsesProviderAndZoneTTL(t *testing.T) {
+	for _, tc := range []struct {
+		provider string
+		zoneTTL  bool
+		want     int
+	}{
+		{"namesilo", false, 3600}, {"cloudflare", false, 1}, {"baiducloud", false, 300},
+		{"dynadot", true, 0}, {"dnsmgr", true, 0}, {"dnsmgr", false, 600},
+	} {
+		z := dnsauth.Zone{Name: "example.test", Provider: tc.provider}
+		p := planEditor{limits: dns.RecordEditCapabilities{ZoneTTL: tc.zoneTTL}}
+		args := object{"name": "www", "type": "A", "value": "192.0.2.1"}
+		writes, problem := createWrites(t.Context(), p, z, args, false)
+		if problem != nil || len(writes) != 1 || writes[0].input.TTL != tc.want {
+			t.Errorf("%s (zoneTTL=%t): %v %v", tc.provider, tc.zoneTTL, writes, problem)
 		}
 	}
 }

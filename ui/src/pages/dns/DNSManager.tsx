@@ -21,10 +21,11 @@ interface Capabilities {
   maxTTL: number;
   defaultTTL: number;
   specialTTLs?: number[];
+  optimizeLines: string[];
   export?: boolean;
 }
-type EditCapabilities = { rename: boolean; retype: boolean; priority: boolean };
-type RecordPage = Page<DNSRecord> & { edit?: EditCapabilities };
+type EditCapabilities = { rename: boolean; retype: boolean; priority: boolean; zoneTTL?: boolean };
+type RecordPage = Page<DNSRecord> & { edit?: EditCapabilities; zoneTTL?: number };
 type ZoneDetails = { minTTL?: number; lines?: { id: string; name: string }[] };
 
 type Fields = Pick<DNSRecord, "name" | "type" | "content" | "ttl" | "line" | "priority" | "description" | "weight">;
@@ -86,7 +87,9 @@ function RecordList({ base, zone, provider, canWrite, adminAccess, zonePage }: O
   const types = features?.types ?? [];
   const records = base + "/zones/" + encodeURIComponent(zone.id) + "/records";
   const response = useDNSData<RecordPage>(records + "?" + new URLSearchParams({ page: String(page), name: filter }), revision);
-  const defaultTTL = provider === "dynadot" ? (response?.data?.result[0]?.ttl ?? features?.defaultTTL) : features?.defaultTTL;
+  const zoneTTL = response?.data?.edit?.zoneTTL;
+  const defaultTTL = zoneTTL ? (response?.data?.zoneTTL ?? response?.data?.result[0]?.ttl) : features?.defaultTTL;
+  const ttlNotice = zoneTTL ? t("dns.zoneTTL") : undefined;
   const edit = editor && editor !== "new" ? editor.edit : undefined;
   const refresh = () => setRevision((value) => value + 1);
 
@@ -195,7 +198,16 @@ function RecordList({ base, zone, provider, canWrite, adminAccess, zonePage }: O
         )}
         <Button onClick={refresh}>{t("dns.refresh")}</Button>
         {response?.data && <DNSBatch base={base} zone={zone} canWrite={canWrite} onApplied={refresh} />}
-        {adminAccess && <DNSOptimize provider={provider} access={adminAccess} zone={zone} onApplied={refresh} />}
+        {adminAccess && !!features?.optimizeLines?.length && (
+          <DNSOptimize
+            provider={provider}
+            access={adminAccess}
+            zone={zone}
+            targetLines={features.optimizeLines}
+            ttl={{ min: Math.min(features.minTTL, ...specialTTLs), max: Math.min(maxTTL, 604800), initial: defaultTTL, notice: ttlNotice }}
+            onApplied={refresh}
+          />
+        )}
       </Space>
       {capability?.error && <Alert type="error" showIcon title={capability.error} />}
       {response?.error && <Alert type="error" showIcon title={response.error} />}
@@ -312,7 +324,7 @@ function RecordList({ base, zone, provider, canWrite, adminAccess, zonePage }: O
             <Form.Item
               name="ttl"
               label="TTL"
-              extra={provider === "dynadot" ? t("dns.dynadotTTL") + " " + ttlHelp : ttlHelp}
+              extra={ttlNotice ? ttlNotice + " " + ttlHelp : ttlHelp}
               rules={[
                 { required: true },
                 {
