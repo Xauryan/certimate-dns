@@ -87,6 +87,9 @@ func (s *Service) Draft(ctx context.Context, app core.App, accessID string, req 
 	if err != nil {
 		return Order{}, err
 	}
+	if req.Algorithm == "" {
+		req.Algorithm = DefaultKeyAlgorithm(a.Provider, "RSA")
+	}
 	if err = validateRequest(app, &req, a.Provider); err != nil {
 		return Order{}, err
 	}

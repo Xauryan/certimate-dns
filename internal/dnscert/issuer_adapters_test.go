@@ -38,6 +38,7 @@ func TestAliyunSelectAndSubmit(t *testing.T) {
 	}
 	p := issuer.(*aliyunIssuer)
 	req := OrderRequest{Domain: "www.example.test", Algorithm: "RSA3072", ContactID: "123"}
+	expectedKey := "RSA_3072"
 	var actions []string
 	p.client.HttpClient = issuerTransport(func(r *http.Request) (*http.Response, error) {
 		q := r.URL.Query()
@@ -60,7 +61,7 @@ func TestAliyunSelectAndSubmit(t *testing.T) {
 			}
 			return issuerJSON(`{"InstanceId":"free-instance","InstanceType":"TEST","ResourceGroupId":"rg-selected","Status":"inactive"}`), nil
 		case "UpdateInstance":
-			if q.Get("InstanceId") != "free-instance" || q.Get("Domain") != req.Domain || q.Get("ValidationMethod") != "DNS" || q.Get("ContactIdList.1") != "123" || q.Get("KeyAlgorithm") != "RSA_3072" || q.Get("AutoReissue") != "disable" {
+			if q.Get("InstanceId") != "free-instance" || q.Get("Domain") != req.Domain || q.Get("ValidationMethod") != "DNS" || q.Get("ContactIdList.1") != "123" || q.Get("KeyAlgorithm") != expectedKey || q.Get("AutoReissue") != "disable" {
 				t.Fatal("incorrect CAS application fields")
 			}
 			return issuerJSON(`{"RequestId":"update-accepted"}`), nil
@@ -87,6 +88,10 @@ func TestAliyunSelectAndSubmit(t *testing.T) {
 	}
 	if !slices.Equal(actions, []string{"ListInstances", "ListInstances", "GetInstanceDetail", "UpdateInstance", "ApplyCertificate"}) {
 		t.Fatal(actions)
+	}
+	req.Algorithm, expectedKey = "RSA4096", "RSA_4096"
+	if err := p.Submit(ctx, id, req); err != nil {
+		t.Fatal(err)
 	}
 }
 

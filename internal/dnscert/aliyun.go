@@ -111,7 +111,7 @@ func (p *aliyunIssuer) Submit(ctx context.Context, id string, req OrderRequest) 
 	if req.Domain == "" {
 		return errInput
 	}
-	algorithm := map[string]string{"RSA2048": "RSA_2048", "RSA3072": "RSA_3072", "EC256": "ECC_256"}[req.Algorithm]
+	algorithm := map[string]string{"RSA2048": "RSA_2048", "RSA3072": "RSA_3072", "RSA4096": "RSA_4096", "EC256": "ECC_256"}[req.Algorithm]
 	if algorithm == "" {
 		return errInput
 	}

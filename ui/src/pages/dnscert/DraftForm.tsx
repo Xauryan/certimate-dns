@@ -28,6 +28,17 @@ export type FormValues = Partial<Record<keyof typeof contactFields | "sourceZone
   algorithm: string;
 };
 
+function keyOptions(provider?: string) {
+  if (!provider) return [];
+  return [
+    ...(["aliyun", "ucloud"].includes(provider) ? [{ value: "RSA3072", label: "RSA 3072" }] : []),
+    { value: "RSA2048", label: "RSA 2048" },
+    ...(provider === "aliyun" ? [{ value: "RSA4096", label: "RSA 4096" }] : []),
+    ...(provider === "ucloud" ? [{ value: "EC384", label: "ECDSA P-384" }] : []),
+    { value: "EC256", label: "ECDSA P-256" },
+  ];
+}
+
 type Draft = Order & { request: Omit<FormValues, "accessId"> };
 export default function DraftForm({ accounts, draft, close, saved }: { accounts: Account[]; draft?: Draft; close: () => void; saved: () => void }) {
   const label = useLabel();
@@ -37,6 +48,7 @@ export default function DraftForm({ accounts, draft, close, saved }: { accounts:
   const typedDomain = useDebounce(domain?.trim() ?? "", { wait: 350 });
   const accountId = Form.useWatch("accessId", form);
   const provider = accounts.find((item) => item.id === accountId)?.provider;
+  const explicitAlgorithm = useRef<string | undefined>(draft?.request.algorithm);
   const [error, setError] = useState("");
   const running = useRef(false);
   const [busy, setBusy] = useState<"save" | "check">();
@@ -98,7 +110,7 @@ export default function DraftForm({ accounts, draft, close, saved }: { accounts:
         layout="vertical"
         preserve={false}
         disabled={!!busy}
-        initialValues={draft ? { ...draft.request, accessId: draft.accessId } : { algorithm: "RSA2048" }}
+        initialValues={draft ? { ...draft.request, accessId: draft.accessId } : undefined}
         onFinish={save}
       >
         <Form.Item
@@ -118,7 +130,13 @@ export default function DraftForm({ accounts, draft, close, saved }: { accounts:
         >
           <Select
             disabled={!!draft}
-            onChange={() => form.setFieldValue("algorithm", "RSA2048")}
+            onChange={(id) => {
+              const options = keyOptions(accounts.find((a) => a.id === id)?.provider);
+              if (!options.some((option) => option.value === explicitAlgorithm.current)) {
+                explicitAlgorithm.current = undefined;
+              }
+              form.setFieldValue("algorithm", explicitAlgorithm.current ?? options[0]?.value);
+            }}
             options={accounts.map((a) => ({ value: a.id, label: a.name + " · " + label(...providers[a.provider as keyof typeof providers]) }))}
             placeholder={label("Select an account", "选择签发账号")}
           />
@@ -150,12 +168,11 @@ export default function DraftForm({ accounts, draft, close, saved }: { accounts:
         )}
         <Form.Item name="algorithm" label={label("Key algorithm", "密钥算法")} rules={[{ required: true }]}>
           <Select
-            options={[
-              { value: "RSA2048", label: "RSA 2048" },
-              ...(["aliyun", "ucloud"].includes(provider ?? "") ? [{ value: "RSA3072", label: "RSA 3072" }] : []),
-              { value: "EC256", label: "ECDSA P-256" },
-              ...(provider === "ucloud" ? [{ value: "EC384", label: "ECDSA P-384" }] : []),
-            ]}
+            disabled={!provider}
+            options={keyOptions(provider)}
+            onSelect={(value) => {
+              explicitAlgorithm.current = value;
+            }}
           />
         </Form.Item>
         {(Object.keys(contactFields) as (keyof typeof contactFields)[])

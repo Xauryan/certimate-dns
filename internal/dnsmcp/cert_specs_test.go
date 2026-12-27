@@ -15,7 +15,21 @@ func TestCertificateProviderKeySpecs(t *testing.T) {
 		{"volcengine", "", "ECC", "384", "EC384", false},
 		{"ucloud", "EC384", "ECC", "", "EC384", true},
 		{"aliyun", "RSA3072", "", "", "RSA3072", true},
-		{"ucloud", "RSA3072", "ECC", "", "EC256", true},
+		{"ucloud", "RSA3072", "ECC", "", "EC384", true},
+		{"aliyun", "", "", "", "RSA3072", true},
+		{"aliyun", "", "RSA", "4096", "RSA4096", true},
+		{"aliyun", "RSA4096", "RSA", "", "RSA4096", true},
+		{"aliyun", "RSA4096", "ECC", "", "EC256", true},
+		{"aliyun", "EC256", "RSA", "", "RSA3072", true},
+		{"ucloud", "", "", "", "RSA3072", true},
+		{"ucloud", "", "ECC", "", "EC384", true},
+		{"ucloud", "EC256", "", "", "EC256", true},
+		{"ucloud", "EC256", "", "384", "EC384", true},
+		{"ucloud", "", "RSA", "4096", "RSA4096", false},
+		{"tencentcloud", "", "RSA", "", "RSA2048", true},
+		{"volcengine", "RSA2048", "ECC", "", "EC256", true},
+		{"volcengine", "", "RSA", "4096", "RSA4096", false},
+		{"aliyun", "", "invalid", "", "", false},
 	} {
 		args := object{}
 		if tc.kind != "" {

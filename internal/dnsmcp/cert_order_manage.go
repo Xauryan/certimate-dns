@@ -74,38 +74,36 @@ func certRequest(e *core.RequestEvent, args object, grant scope, provider string
 }
 
 func certKeySpec(args object, previous, provider string) (string, bool) {
-	kind, size := "RSA", "2048"
+	kind := "RSA"
 	if previous != "" {
-		if suffix, ok := strings.CutPrefix(previous, "RSA"); ok {
-			size = suffix
-		} else if suffix, ok := strings.CutPrefix(previous, "EC"); ok {
-			kind, size = "ECC", suffix
-		} else {
+		if !dnscert.SupportsKeyAlgorithm(provider, previous) {
 			return "", false
+		}
+		if strings.HasPrefix(previous, "EC") {
+			kind = "ECC"
 		}
 	}
 	if _, given := args["keytype"]; given {
-		newKind := str(args, "keytype")
-		if newKind != kind {
-			switch newKind {
-			case "RSA":
-				size = "2048"
-			case "ECC":
-				size = "256"
-			default:
-				return "", false
-			}
-			kind = newKind
+		next := str(args, "keytype")
+		if next != "RSA" && next != "ECC" {
+			return "", false
+		}
+		if next != kind {
+			kind, previous = next, ""
 		}
 	}
-	if _, given := args["keysize"]; given {
-		size = str(args, "keysize")
+	if _, given := args["keysize"]; !given {
+		if previous != "" {
+			return previous, true
+		}
+		spec := dnscert.DefaultKeyAlgorithm(provider, kind)
+		return spec, spec != ""
 	}
 	prefix := kind
 	if kind == "ECC" {
 		prefix = "EC"
 	}
-	spec := prefix + size
+	spec := prefix + str(args, "keysize")
 	return spec, dnscert.SupportsKeyAlgorithm(provider, spec)
 }
 

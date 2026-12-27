@@ -180,18 +180,46 @@ func canonicalDomain(s string) (string, error) {
 	return name, nil
 }
 
-// SupportsKeyAlgorithm reports the key specifications accepted by each CA order adapter.
-func SupportsKeyAlgorithm(provider, algorithm string) bool {
+// SupportedKeyAlgorithms lists the available sizes in ascending order per family.
+func SupportedKeyAlgorithms(provider string) []string {
 	switch provider {
 	case "aliyun":
-		return slices.Contains([]string{"RSA2048", "RSA3072", "EC256"}, algorithm)
+		return []string{"RSA2048", "RSA3072", "RSA4096", "EC256"}
 	case "ucloud":
-		return slices.Contains([]string{"RSA2048", "RSA3072", "EC256", "EC384"}, algorithm)
+		return []string{"RSA2048", "RSA3072", "EC256", "EC384"}
 	case "tencentcloud", "volcengine":
-		return algorithm == "RSA2048" || algorithm == "EC256"
+		return []string{"RSA2048", "EC256"}
 	default:
-		return false
+		return nil
 	}
+}
+
+func SupportsKeyAlgorithm(provider, algorithm string) bool {
+	return slices.Contains(SupportedKeyAlgorithms(provider), algorithm)
+}
+
+// DefaultKeyAlgorithm prefers the DNSMgr order defaults, then the largest
+// available key in the requested family. An unsupported family has no default.
+func DefaultKeyAlgorithm(provider, kind string) string {
+	var prefix, preferred string
+	switch kind {
+	case "RSA":
+		prefix, preferred = "RSA", "RSA3072"
+	case "ECC":
+		prefix, preferred = "EC", "EC384"
+	default:
+		return ""
+	}
+	var fallback string
+	for _, algorithm := range SupportedKeyAlgorithms(provider) {
+		if algorithm == preferred {
+			return algorithm
+		}
+		if strings.HasPrefix(algorithm, prefix) {
+			fallback = algorithm
+		}
+	}
+	return fallback
 }
 
 func (r *OrderRequest) validate(provider string) error {

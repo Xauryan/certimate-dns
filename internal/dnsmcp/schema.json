@@ -184,7 +184,7 @@
       },
       "keytype": {
         "type": "string",
-        "description": "密钥类型",
+        "description": "密钥类型，新建时默认 RSA，编辑时默认沿用原类型",
         "enum": [
           "RSA",
           "ECC"
@@ -192,10 +192,11 @@
       },
       "keysize": {
         "type": "string",
-        "description": "密钥长度",
+        "description": "新建或切换密钥类型时，RSA 优先 3072，ECC 优先 384，不支持时选该类型可用的最大长度。编辑时未切换类型则保留原长度。4096 仅阿里云支持。",
         "enum": [
           "2048",
           "3072",
+          "4096",
           "256",
           "384"
         ]
