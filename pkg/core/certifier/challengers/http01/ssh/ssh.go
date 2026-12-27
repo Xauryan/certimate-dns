@@ -29,6 +29,12 @@ type ServerConfig struct {
 	SshKeyPassphrase string `json:"sshKeyPassphrase,omitempty"`
 	// SSH 登录用户证书。
 	SshKeyCertificate string `json:"sshKeyCertificate,omitempty"`
+	// SSH 主机密钥校验方式。
+	// 可取值 "none"、"strict"。
+	// 零值时根据有无主机公钥决定。
+	SshHostKeyCheckPolicy string `json:"sshHostKeyCheckPolicy,omitempty"`
+	// SSH 主机公钥（OpenSSH 格式）。
+	SshHostKey string `json:"sshHostKey,omitempty"`
 }
 
 type ChallengerConfig struct {
@@ -56,16 +62,20 @@ func NewChallenger(config *ChallengerConfig) (core.ACMEChallenger, error) {
 	providerConfig.Key = config.SshKey
 	providerConfig.KeyPassphrase = config.SshKeyPassphrase
 	providerConfig.KeyCertificate = config.SshKeyCertificate
+	providerConfig.HostKeyCheckPolicy = ssh.HostKeyCheckPolicyType(config.SshHostKeyCheckPolicy)
+	providerConfig.HostKey = config.SshHostKey
 	for _, jumpServer := range config.JumpServers {
 		jumpServerCfg := ssh.ServerConfig{
-			Host:           jumpServer.SshHost,
-			Port:           int(jumpServer.SshPort),
-			AuthMethod:     ssh.AuthMethodType(jumpServer.SshAuthMethod),
-			Username:       jumpServer.SshUsername,
-			Password:       jumpServer.SshPassword,
-			Key:            jumpServer.SshKey,
-			KeyPassphrase:  jumpServer.SshKeyPassphrase,
-			KeyCertificate: jumpServer.SshKeyCertificate,
+			Host:               jumpServer.SshHost,
+			Port:               int(jumpServer.SshPort),
+			AuthMethod:         ssh.AuthMethodType(jumpServer.SshAuthMethod),
+			Username:           jumpServer.SshUsername,
+			Password:           jumpServer.SshPassword,
+			Key:                jumpServer.SshKey,
+			KeyPassphrase:      jumpServer.SshKeyPassphrase,
+			KeyCertificate:     jumpServer.SshKeyCertificate,
+			HostKeyCheckPolicy: ssh.HostKeyCheckPolicyType(jumpServer.SshHostKeyCheckPolicy),
+			HostKey:            jumpServer.SshHostKey,
 		}
 		providerConfig.JumpServers = append(providerConfig.JumpServers, jumpServerCfg)
 	}

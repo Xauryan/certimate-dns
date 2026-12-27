@@ -19,6 +19,7 @@ var (
 	fSshPort        int64
 	fSshUsername    string
 	fSshPassword    string
+	fSshHostKey     string
 	fFilePathForCrt string
 	fFilePathForKey string
 )
@@ -30,6 +31,7 @@ func init() {
 	fp.DefineInt64(&fSshPort, "SSHPORT")
 	fp.DefineString(&fSshUsername, "SSHUSERNAME")
 	fp.DefineString(&fSshPassword, "SSHPASSWORD")
+	fp.DefineString(&fSshHostKey, "SSHHOSTKEY")
 	fp.DefineString(&fFilePathForCrt, "FILEPATHFORCRT")
 	fp.DefineString(&fFilePathForKey, "FILEPATHFORKEY")
 }
@@ -44,6 +46,7 @@ Shell command to run this test:
 	--SSH_SSHPORT=22 \
 	--SSH_SSHUSERNAME="root" \
 	--SSH_SSHPASSWORD="password" \
+	--SSH_SSHHOSTKEY="ssh-ed25519 AAAA..." \
 	--SSH_FILEPATHFORCRT="/path/to/your-output-cert.pem" \
 	--SSH_FILEPATHFORKEY="/path/to/your-output-key.pem"
 */
@@ -57,6 +60,7 @@ func TestProvider(t *testing.T) {
 				SshPort:     int32(fSshPort),
 				SshUsername: fSshUsername,
 				SshPassword: fSshPassword,
+				SshHostKey:  fSshHostKey,
 			},
 			FileFormat:     impl.FILE_FORMAT_PEM,
 			FilePathForCrt: fFilePathForCrt + ".pem",

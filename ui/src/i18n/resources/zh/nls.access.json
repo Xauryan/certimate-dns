@@ -240,6 +240,20 @@
       "placeholder": "请输入阿里云资源组 ID",
       "tooltip": "这是什么？请参阅 <a href=\"https://help.aliyun.com/zh/resource-management/resource-group/product-overview\" target=\"_blank\">https://help.aliyun.com/zh/resource-management/resource-group/product-overview</a>"
     },
+    "anyns_auth_method": {
+      "label": "AnyNS API 认证方式",
+      "placeholder": "请选择 AnyNS API 认证方式",
+      "option": {
+        "acmetoken": {
+          "label": "ACME API 令牌"
+        }
+      }
+    },
+    "anyns_api_token": {
+      "label": "AnyNS API 令牌",
+      "placeholder": "请输入 AnyNS API 令牌",
+      "tooltip": "这是什么？请参阅 <a href=\"https://anyns.io/docs/api\" target=\"_blank\">https://anyns.io/docs/api</a>"
+    },
     "apisix_server_url": {
       "label": "APISIX 服务地址",
       "placeholder": "请输入 APISIX 服务地址"
@@ -288,7 +302,7 @@
     "axisnow_api_token": {
       "label": "AxisNow API 令牌",
       "placeholder": "请输入 AxisNow API 令牌",
-      "tooltip": "这是什么？请参阅 <a href=\"https://www.axisnow.io/zh/docs/edge/tenant/api-tokens\" target=\"_blank\">https://www.axisnow.io/zh/docs/edge/tenant/api-tokens</a>"
+      "tooltip": "这是什么？请参阅 <a href=\"https://www.axisnow.io/zh/docs/edge/api\" target=\"_blank\">https://www.axisnow.io/zh/docs/edge/api</a>"
     },
     "azure_tenant_id": {
       "label": "Azure 租户 ID",
@@ -373,6 +387,11 @@
       "placeholder": "请输入 Beget API 密码",
       "tooltip": "这是什么？请参阅 <a href=\"https://cp.beget.com/settings/security/api\" target=\"_blank\">https://cp.beget.com/settings/security/api</a>"
     },
+    "bitiful_api_token": {
+      "label": "缤纷云 API Token",
+      "placeholder": "请输入缤纷云 API Token",
+      "tooltip": "这是什么？请参阅 <a href=\"https://docs.bitiful.com/console/api-token\" target=\"_blank\">https://docs.bitiful.com/console/api-token</a>"
+    },
     "bookmyname_username": {
       "label": "BookMyName 用户名",
       "placeholder": "请输入 BookMyName 用户名"
@@ -440,6 +459,9 @@
       "label": "ClouDNS API 用户密码",
       "placeholder": "请输入 ClouDNS API 用户密码",
       "tooltip": "这是什么？请参阅 <a href=\"https://www.cloudns.net/wiki/article/42/\" target=\"_blank\">https://www.cloudns.net/wiki/article/42/</a>"
+    },
+    "cloudns_is_sub_auth": {
+      "label": "是否为 ClouDNS 子用户"
     },
     "cmcccloud_access_key_id": {
       "label": "移动云 AccessKeyID",
@@ -764,6 +786,18 @@
       "placeholder": "请输入 GNAME AppKey",
       "tooltip": "这是什么？请参阅 <a href=\"https://www.gname.com/user#/dealer_api\" target=\"_blank\">https://www.gname.com/user#/dealer_api</a>"
     },
+    "godaddy_auth_method": {
+      "label": "GoDaddy API 认证方式",
+      "placeholder": "请选择 GoDaddy API 认证方式",
+      "option": {
+        "apikey": {
+          "label": "API Key"
+        },
+        "pat": {
+          "label": "Personal Access Token"
+        }
+      }
+    },
     "godaddy_api_key": {
       "label": "GoDaddy API Key",
       "placeholder": "请输入 GoDaddy API Key",
@@ -773,6 +807,11 @@
       "label": "GoDaddy API Secret",
       "placeholder": "请输入 GoDaddy API Secret",
       "tooltip": "这是什么？请参阅 <a href=\"https://developer.godaddy.com/\" target=\"_blank\">https://developer.godaddy.com/</a>"
+    },
+    "godaddy_personal_access_token": {
+      "label": "GoDaddy Personal Access Token",
+      "placeholder": "请输入 GoDaddy Personal Access Token",
+      "tooltip": "请参阅 <a href=\"https://developer.godaddy.com/en/personal-access-token\" target=\"_blank\">https://developer.godaddy.com/en/personal-access-token</a>"
     },
     "goedge_server_url": {
       "label": "GoEdge 服务地址",
@@ -989,7 +1028,7 @@
       "tooltip": "这是什么？请参阅 <a href=\"https://app.luadns.com/api_keys\" target=\"_blank\">https://app.luadns.com/api_keys</a>"
     },
     "litessl_eab": {
-      "guide": "点击下方链接了解如何获取 LiteSSL EAB：<br><a href=\"https://freessl.cn/automation/eab-manager\" target=\"_blank\">https://freessl.cn/automation/eab-manager</a>"
+      "guide": "点击下方链接了解如何获取 LiteSSL EAB：<br><a href=\"https://litessl.com/en/console/acme-accounts\" target=\"_blank\">https://litessl.com/en/console/acme-accounts</a>"
     },
     "matrix_server_url": {
       "label": "Matrix 服务地址",
@@ -1498,6 +1537,26 @@
       "placeholder": "请输入 SSH 用户证书\r\n\r\nssh-ed25519-cert-v01@openssh.com AAAA...",
       "errmsg": {
         "invalid": "无效的 SSH 用户证书"
+      }
+    },
+    "ssh_host_key_check_policy": {
+      "label": "主机密钥验证策略",
+      "placeholder": "请选择主机密钥验证策略",
+      "option": {
+        "none": {
+          "label": "无（不安全）"
+        },
+        "strict": {
+          "label": "严格验证"
+        }
+      }
+    },
+    "ssh_host_key": {
+      "label": "主机公钥",
+      "placeholder": "请输入主机公钥内容\r\n\r\nssh-(rsa|ed25519|ecdsa) AAAA...",
+      "tooltip": "请从可信的服务器控制台复制一行 OpenSSH 主机公钥。可通过以下命令获取：<br><code><i>cat /etc/ssh/ssh_host_ed25519_key.pub</i></code>",
+      "errmsg": {
+        "invalid": "无效的 OpenSSH 主机公钥"
       }
     },
     "ssh_jump_servers": {

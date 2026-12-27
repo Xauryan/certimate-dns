@@ -179,7 +179,8 @@
       },
       "key_algorithm": {
         "label": "Key algorithm",
-        "placeholder": "Please select key algorithm"
+        "placeholder": "Please select key algorithm",
+        "not_recommended": "{{algorithm}} (not recommended)"
       },
       "key_content": {
         "label": "Private key (PEM format)",
@@ -402,7 +403,8 @@
       },
       "certificate_url": {
         "label": "Certificate file URL",
-        "placeholder": "Please enter the URL for downloading certificate file"
+        "placeholder": "Please enter the URL for downloading certificate file",
+        "skip_tls_verify": "Skip TLS verification for the certificate URL (unsafe)"
       },
       "private_key_pem": {
         "label": "Private key (PEM format)",
@@ -417,7 +419,8 @@
       },
       "private_key_url": {
         "label": "Private key file URL",
-        "placeholder": "Please enter the URL for downloading private key file"
+        "placeholder": "Please enter the URL for downloading private key file",
+        "skip_tls_verify": "Skip TLS verification for the private key URL (unsafe)"
       }
     }
   },
@@ -1352,6 +1355,19 @@
       },
       "baotawaf_console": {
         "guide": "Requires aaWAF v5.7 or higher."
+      },
+      "bitiful_deploy_target": {
+        "option": {
+          "certificate": {
+            "label": "Certificate"
+          }
+        }
+      },
+      "bitiful_certificate_name": {
+        "label": "Bitiful certificate name",
+        "placeholder": "Please enter Bitiful certificate name",
+        "help": "Notes: An existing custom certificate can only be replaced. The new certificate must use the same encryption algorithm and cover all domains currently using it.",
+        "tooltip": "What is this? See <a href=\"https://console.bitiful.com/certificates\" target=\"_blank\">https://console.bitiful.com/certificates</a>"
       },
       "bunny_cdn_pull_zone_id": {
         "label": "Bunny CDN pull zone ID",

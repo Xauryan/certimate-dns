@@ -240,6 +240,20 @@
       "placeholder": "Please enter Aliyun resource group ID",
       "tooltip": "For more information, see <a href=\"https://www.alibabacloud.com/help/en/resource-management/product-overview\" target=\"_blank\">https://www.alibabacloud.com/help/en/resource-management/product-overview</a>"
     },
+    "anyns_auth_method": {
+      "label": "AnyNS API authentication method",
+      "placeholder": "Please select AnyNS API authentication method",
+      "option": {
+        "acmetoken": {
+          "label": "ACME API token"
+        }
+      }
+    },
+    "anyns_api_token": {
+      "label": "AnyNS API token",
+      "placeholder": "Please enter AnyNS API token",
+      "tooltip": "For more information, see <a href=\"https://anyns.io/docs/api\" target=\"_blank\">https://anyns.io/docs/api</a>"
+    },
     "apisix_server_url": {
       "label": "APISIX server URL",
       "placeholder": "Please enter APISIX server URL"
@@ -288,7 +302,7 @@
     "axisnow_api_token": {
       "label": "AxisNow API token",
       "placeholder": "Please enter AxisNow API token",
-      "tooltip": "For more information, see <a href=\"https://www.axisnow.io/zh/docs/edge/tenant/api-tokens\" target=\"_blank\">https://www.axisnow.io/zh/docs/edge/tenant/api-tokens</a>"
+      "tooltip": "For more information, see <a href=\"https://www.axisnow.io/zh/docs/edge/api\" target=\"_blank\">https://www.axisnow.io/zh/docs/edge/api</a>"
     },
     "azure_tenant_id": {
       "label": "Azure tenant ID",
@@ -373,6 +387,11 @@
       "placeholder": "Please enter Beget API password",
       "tooltip": "For more information, see <a href=\"https://cp.beget.com/settings/security/api\" target=\"_blank\">https://cp.beget.com/settings/security/api</a>"
     },
+    "bitiful_api_token": {
+      "label": "Bitiful API token",
+      "placeholder": "Please enter Bitiful API token",
+      "tooltip": "For more information, see <a href=\"https://docs.bitiful.com/console/api-token\" target=\"_blank\">https://docs.bitiful.com/console/api-token</a>"
+    },
     "bookmyname_username": {
       "label": "BookMyName username",
       "placeholder": "Please enter BookMyName username"
@@ -440,6 +459,9 @@
       "label": "ClouDNS API user password",
       "placeholder": "Please enter ClouDNS API user password",
       "tooltip": "For more information, see <a href=\"https://www.cloudns.net/wiki/article/42/\" target=\"_blank\">https://www.cloudns.net/wiki/article/42/</a>"
+    },
+    "cloudns_is_sub_auth": {
+      "label": "ClouDNS API sub-user"
     },
     "cmcccloud_access_key_id": {
       "label": "CMCC ECloud AccessKeyID",
@@ -764,6 +786,18 @@
       "placeholder": "Please enter GNAME AppKey",
       "tooltip": "For more information, see <a href=\"https://www.gname.com/user#/dealer_api\" target=\"_blank\">https://www.gname.com/user#/dealer_api</a>"
     },
+    "godaddy_auth_method": {
+      "label": "GoDaddy API authentication method",
+      "placeholder": "Please select GoDaddy API authentication method",
+      "option": {
+        "apikey": {
+          "label": "API key"
+        },
+        "pat": {
+          "label": "Personal access token"
+        }
+      }
+    },
     "godaddy_api_key": {
       "label": "GoDaddy API key",
       "placeholder": "Please enter GoDaddy API key",
@@ -773,6 +807,11 @@
       "label": "GoDaddy API secret",
       "placeholder": "Please enter GoDaddy API secret",
       "tooltip": "For more information, see <a href=\"https://developer.godaddy.com/\" target=\"_blank\">https://developer.godaddy.com/</a>"
+    },
+    "godaddy_personal_access_token": {
+      "label": "GoDaddy personal access token",
+      "placeholder": "Please enter GoDaddy personal access token",
+      "tooltip": "For more information, see <a href=\"https://developer.godaddy.com/en/personal-access-token\" target=\"_blank\">https://developer.godaddy.com/en/personal-access-token</a>"
     },
     "goedge_server_url": {
       "label": "GoEdge server URL",
@@ -980,7 +1019,7 @@
       "tooltip": "For more information, see <a href=\"https://techdocs.akamai.com/linode-api/reference/get-started\" target=\"_blank\">https://techdocs.akamai.com/linode-api/reference/get-started</a>"
     },
     "litessl_eab": {
-      "guide": "Learn more about using EAB key in LiteSSL: <br><a href=\"https://freessl.cn/automation/eab-manager\" target=\"_blank\">https://freessl.cn/automation/eab-manager</a>"
+      "guide": "Learn more about using EAB key in LiteSSL: <br><a href=\"https://litessl.com/en/console/acme-accounts\" target=\"_blank\">https://litessl.com/en/console/acme-accounts</a>"
     },
     "luadns_username": {
       "label": "LuaDNS username",
@@ -1498,6 +1537,26 @@
       "placeholder": "Please enter SSH user certificate\r\n\r\nssh-ed25519-cert-v01@openssh.com AAAA...",
       "errmsg": {
         "invalid": "Invalid SSH user certificate"
+      }
+    },
+    "ssh_host_key_check_policy": {
+      "label": "Host key checking policy",
+      "placeholder": "Please select host key checking policy",
+      "option": {
+        "none": {
+          "label": "None (Insecure)"
+        },
+        "strict": {
+          "label": "Strict"
+        }
+      }
+    },
+    "ssh_host_key": {
+      "label": "Host public key",
+      "placeholder": "Please enter host public key\r\n\r\nssh-(rsa|ed25519|ecdsa) AAAA...",
+      "tooltip": "Copy one OpenSSH host public key from a trusted server console. Run the command to get it: <br><code><i>cat /etc/ssh/ssh_host_ed25519_key.pub</i></code>",
+      "errmsg": {
+        "invalid": "Invalid OpenSSH host public key"
       }
     },
     "ssh_jump_servers": {

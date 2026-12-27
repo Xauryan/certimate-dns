@@ -122,7 +122,7 @@ export const defaultNodeConfigForBizApply = (): Partial<WorkflowNodeConfigForBiz
   return {
     challengeType: "dns-01" as const,
     keySource: "auto" as const,
-    keyAlgorithm: "RSA2048" as const,
+    keyAlgorithm: "EC384" as const,
     skipBeforeExpiryDays: 30,
   };
 };
@@ -132,11 +132,15 @@ export type WorkflowNodeConfigForBizUpload = {
   certificateId?: string;
   certificate?: string;
   privateKey?: string;
+  certificateUrlSkipTlsVerify?: boolean;
+  privateKeyUrlSkipTlsVerify?: boolean;
 };
 
 export const defaultNodeConfigForBizUpload = (): Partial<WorkflowNodeConfigForBizUpload> => {
   return {
     source: "form" as const,
+    certificateUrlSkipTlsVerify: false,
+    privateKeyUrlSkipTlsVerify: false,
   };
 };
 

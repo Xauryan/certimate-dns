@@ -78,7 +78,7 @@
 
 ## 🖥️ 运行界面
 
-[![Screenshot](https://i.imgur.com/4DAUKEE.gif)](https://www.bilibili.com/video/BV1xockeZEm2)
+[![Screenshot](https://i.imgur.com/tYcRq30.gif)](https://www.bilibili.com/video/BV1qjCQzvEDP)
 
 ## 🤝 参与贡献
 

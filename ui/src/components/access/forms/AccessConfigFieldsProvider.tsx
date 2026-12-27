@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { hostingPanelForms } from "@/components/provider/hostingPanelForms";
 import { panelAccessFields } from "@/domain/hostingPanelFields";
@@ -16,6 +16,7 @@ import AccessConfigFieldsProviderACMEHttpReq from "./AccessConfigFieldsProviderA
 import AccessConfigFieldsProviderActalisSSL from "./AccessConfigFieldsProviderActalisSSL";
 import AccessConfigFieldsProviderAkamai from "./AccessConfigFieldsProviderAkamai";
 import AccessConfigFieldsProviderAliyun from "./AccessConfigFieldsProviderAliyun";
+import AccessConfigFieldsProviderAnyns from "./AccessConfigFieldsProviderAnyns";
 import AccessConfigFieldsProviderAPISIX from "./AccessConfigFieldsProviderAPISIX";
 import AccessConfigFieldsProviderArvanCloud from "./AccessConfigFieldsProviderArvanCloud";
 import AccessConfigFieldsProviderAsiaISPCDN from "./AccessConfigFieldsProviderAsiaISPCDN";
@@ -28,6 +29,7 @@ import AccessConfigFieldsProviderBaotaPanel from "./AccessConfigFieldsProviderBa
 import AccessConfigFieldsProviderBaotaPanelGo from "./AccessConfigFieldsProviderBaotaPanelGo";
 import AccessConfigFieldsProviderBaotaWAF from "./AccessConfigFieldsProviderBaotaWAF";
 import AccessConfigFieldsProviderBeget from "./AccessConfigFieldsProviderBeget";
+import AccessConfigFieldsProviderBitiful from "./AccessConfigFieldsProviderBitiful";
 import AccessConfigFieldsProviderBookMyName from "./AccessConfigFieldsProviderBookMyName";
 import AccessConfigFieldsProviderBunny from "./AccessConfigFieldsProviderBunny";
 import AccessConfigFieldsProviderBytePlus from "./AccessConfigFieldsProviderBytePlus";
@@ -150,6 +152,7 @@ const providerComponentMap: Partial<Record<AccessProviderType, React.ComponentTy
   [ACCESS_PROVIDERS.AKAMAI]: AccessConfigFieldsProviderAkamai,
   [ACCESS_PROVIDERS.ALIYUN]: AccessConfigFieldsProviderAliyun,
   [ACCESS_PROVIDERS.ALIYUNESA]: () => <AccessConfigFieldsProviderAliyun esa />,
+  [ACCESS_PROVIDERS.ANYNS]: AccessConfigFieldsProviderAnyns,
   [ACCESS_PROVIDERS.APISIX]: AccessConfigFieldsProviderAPISIX,
   [ACCESS_PROVIDERS.ARVANCLOUD]: AccessConfigFieldsProviderArvanCloud,
   [ACCESS_PROVIDERS.ASIAISPCDN]: AccessConfigFieldsProviderAsiaISPCDN,
@@ -162,6 +165,7 @@ const providerComponentMap: Partial<Record<AccessProviderType, React.ComponentTy
   [ACCESS_PROVIDERS.BAOTAPANELGO]: AccessConfigFieldsProviderBaotaPanelGo,
   [ACCESS_PROVIDERS.BAOTAWAF]: AccessConfigFieldsProviderBaotaWAF,
   [ACCESS_PROVIDERS.BEGET]: AccessConfigFieldsProviderBeget,
+  [ACCESS_PROVIDERS.BITIFUL]: AccessConfigFieldsProviderBitiful,
   [ACCESS_PROVIDERS.BOOKMYNAME]: AccessConfigFieldsProviderBookMyName,
   [ACCESS_PROVIDERS.BT]: BaotaDNSFields,
   [ACCESS_PROVIDERS.BUNNY]: AccessConfigFieldsProviderBunny,

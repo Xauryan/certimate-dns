@@ -39,6 +39,12 @@ type ServerConfig struct {
 	SshKeyPassphrase string `json:"sshKeyPassphrase,omitempty"`
 	// SSH 登录用户证书。
 	SshKeyCertificate string `json:"sshKeyCertificate,omitempty"`
+	// SSH 主机密钥校验方式。
+	// 可取值 "none"、"strict"。
+	// 零值时根据有无主机公钥决定。
+	SshHostKeyCheckPolicy string `json:"sshHostKeyCheckPolicy,omitempty"`
+	// SSH 主机公钥（OpenSSH 格式）。
+	SshHostKey string `json:"sshHostKey,omitempty"`
 }
 
 type DeployerConfig struct {
@@ -260,6 +266,8 @@ func createSshClient(config DeployerConfig) (*ssh.Client, error) {
 	clientCfg.Key = config.SshKey
 	clientCfg.KeyPassphrase = config.SshKeyPassphrase
 	clientCfg.KeyCertificate = config.SshKeyCertificate
+	clientCfg.HostKeyCheckPolicy = ssh.HostKeyCheckPolicyType(config.SshHostKeyCheckPolicy)
+	clientCfg.HostKey = config.SshHostKey
 	for _, jumpServer := range config.JumpServers {
 		jumpServerCfg := ssh.NewServerConfig()
 		jumpServerCfg.Host = jumpServer.SshHost
@@ -270,6 +278,8 @@ func createSshClient(config DeployerConfig) (*ssh.Client, error) {
 		jumpServerCfg.Key = jumpServer.SshKey
 		jumpServerCfg.KeyPassphrase = jumpServer.SshKeyPassphrase
 		jumpServerCfg.KeyCertificate = jumpServer.SshKeyCertificate
+		jumpServerCfg.HostKeyCheckPolicy = ssh.HostKeyCheckPolicyType(jumpServer.SshHostKeyCheckPolicy)
+		jumpServerCfg.HostKey = jumpServer.SshHostKey
 		clientCfg.JumpServers = append(clientCfg.JumpServers, *jumpServerCfg)
 	}
 

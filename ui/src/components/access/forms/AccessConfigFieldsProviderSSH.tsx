@@ -15,6 +15,10 @@ const AUTH_METHOD_NONE = "none" as const;
 const AUTH_METHOD_PASSWORD = "password" as const;
 const AUTH_METHOD_KEY = "key" as const;
 
+const HOST_KEY_CHECK_POLICY_NONE = "none" as const;
+const HOST_KEY_CHECK_POLICY_STRICT = "strict" as const;
+// const HOST_KEY_CHECK_POLICY_TOFU = "tofu" as const;
+
 const AccessConfigFormFieldsProviderSSH = ({ disabled }: { disabled?: boolean }) => {
   const { i18n, t } = useTranslation();
 
@@ -27,7 +31,8 @@ const AccessConfigFormFieldsProviderSSH = ({ disabled }: { disabled?: boolean })
   const initialValues = getInitialValues();
 
   const fieldAuthMethod = Form.useWatch<string>([parentNamePath, "authMethod"], formInst);
-  const fieldJumpServers = Form.useWatch<any[]>([parentNamePath, "jumpServers"], formInst);
+  const fieldHostKeyCheckPolicy = Form.useWatch<string>([parentNamePath, "hostKeyCheckPolicy"], formInst);
+  const fieldJumpServers = Form.useWatch<z.infer<ReturnType<typeof getSchema>>["jumpServers"]>([parentNamePath, "jumpServers"], formInst);
 
   return (
     <>
@@ -37,7 +42,6 @@ const AccessConfigFormFieldsProviderSSH = ({ disabled }: { disabled?: boolean })
             <Input placeholder={t("access.form.ssh_host.placeholder")} />
           </Form.Item>
         </div>
-
         <div className="w-1/3">
           <Form.Item name={[parentNamePath, "port"]} initialValue={initialValues.port} label={t("access.form.ssh_port.label")} rules={[formRule]}>
             <InputNumber style={{ width: "100%" }} min={1} max={65535} placeholder={t("access.form.ssh_port.placeholder")} />
@@ -92,6 +96,35 @@ const AccessConfigFormFieldsProviderSSH = ({ disabled }: { disabled?: boolean })
         </Form.Item>
       </Show>
 
+      <Form.Item
+        name={[parentNamePath, "hostKeyCheckPolicy"]}
+        initialValue={initialValues.hostKeyCheckPolicy}
+        label={t("access.form.ssh_host_key_check_policy.label")}
+        rules={[formRule]}
+      >
+        <Radio.Group block>
+          <Radio.Button value={HOST_KEY_CHECK_POLICY_NONE}>{t("access.form.ssh_host_key_check_policy.option.none.label")}</Radio.Button>
+          <Radio.Button value={HOST_KEY_CHECK_POLICY_STRICT}>{t("access.form.ssh_host_key_check_policy.option.strict.label")}</Radio.Button>
+        </Radio.Group>
+      </Form.Item>
+
+      <Show when={fieldHostKeyCheckPolicy === HOST_KEY_CHECK_POLICY_STRICT}>
+        <Form.Item
+          name={[parentNamePath, "hostKey"]}
+          initialValue={initialValues.hostKey}
+          label={t("access.form.ssh_host_key.label")}
+          tooltip={{
+            styles: {
+              container: { minWidth: 320 },
+            },
+            title: <span dangerouslySetInnerHTML={{ __html: t("access.form.ssh_host_key.tooltip") }}></span>,
+          }}
+          rules={[formRule]}
+        >
+          <FileTextInput autoSize={{ minRows: 1, maxRows: 3 }} placeholder={t("access.form.ssh_host_key.placeholder")} />
+        </Form.Item>
+      </Show>
+
       <Form.Item label={t("access.form.ssh_jump_servers.label")}>
         <Form.List name={[parentNamePath, "jumpServers"]}>
           {(fields, { add, remove, move }) => (
@@ -100,8 +133,9 @@ const AccessConfigFormFieldsProviderSSH = ({ disabled }: { disabled?: boolean })
                 className={mergeCls({ hidden: !fields.length })}
                 items={fields?.map(({ key, name: index }) => {
                   const subfieldHost = fieldJumpServers?.[index]?.host;
-                  const subfieldPort = fieldJumpServers?.[index]?.post;
+                  const subfieldPort = fieldJumpServers?.[index]?.port;
                   const subfieldAuthMethod = fieldJumpServers?.[index]?.authMethod;
+                  const subfieldHostKeyCheckPolicy = fieldJumpServers?.[index]?.hostKeyCheckPolicy;
 
                   const subfieldHostAndPort =
                     !!subfieldHost && !!subfieldPort
@@ -218,30 +252,47 @@ const AccessConfigFormFieldsProviderSSH = ({ disabled }: { disabled?: boolean })
                           name={[index, "keyCertificate"]}
                           hidden={subfieldAuthMethod !== AUTH_METHOD_KEY}
                           label={t("access.form.ssh_key_certificate.label")}
-                          tooltip={<span dangerouslySetInnerHTML={{ __html: t("access.form.ssh_key_certificate.tooltip") }}></span>}
                           shouldUpdate
                           rules={[formRule]}
                         >
                           <FileTextInput allowClear autoSize={{ minRows: 1, maxRows: 5 }} placeholder={t("access.form.ssh_key_certificate.placeholder")} />
+                        </Form.Item>
+
+                        <Form.Item
+                          name={[index, "hostKeyCheckPolicy"]}
+                          label={t("access.form.ssh_host_key_check_policy.label")}
+                          shouldUpdate
+                          rules={[formRule]}
+                        >
+                          <Radio.Group
+                            options={[HOST_KEY_CHECK_POLICY_NONE, HOST_KEY_CHECK_POLICY_STRICT].map((s) => ({
+                              label: t(`access.form.ssh_host_key_check_policy.option.${s}.label`),
+                              value: s,
+                            }))}
+                          />
+                        </Form.Item>
+
+                        <Form.Item
+                          name={[index, "hostKey"]}
+                          hidden={subfieldHostKeyCheckPolicy !== HOST_KEY_CHECK_POLICY_STRICT}
+                          label={t("access.form.ssh_host_key.label")}
+                          tooltip={{
+                            styles: {
+                              container: { minWidth: 320 },
+                            },
+                            title: <span dangerouslySetInnerHTML={{ __html: t("access.form.ssh_host_key.tooltip") }}></span>,
+                          }}
+                          shouldUpdate
+                          rules={[formRule]}
+                        >
+                          <FileTextInput allowClear autoSize={{ minRows: 1, maxRows: 3 }} placeholder={t("access.form.ssh_host_key.placeholder")} />
                         </Form.Item>
                       </>
                     ),
                   };
                 })}
               />
-              <Button
-                className="w-full"
-                type="dashed"
-                icon={<IconCirclePlus size="1.25em" />}
-                onClick={() => {
-                  add();
-                  setTimeout(() => {
-                    const jumpServer = getInitialValues();
-                    delete jumpServer.jumpServers;
-                    formInst.setFieldValue([parentNamePath, "jumpServers", (fieldJumpServers?.length ?? 0) + 1 - 1], jumpServer);
-                  }, 0);
-                }}
-              >
+              <Button className="w-full" type="dashed" icon={<IconCirclePlus size="1.25em" />} onClick={() => add(getInitialValues())}>
                 {t("access.form.ssh_jump_servers.add.button")}
               </Button>
             </div>
@@ -259,6 +310,7 @@ const getInitialValues = (): Nullish<z.infer<ReturnType<typeof getSchema>>> => {
     port: 22,
     authMethod: AUTH_METHOD_PASSWORD,
     username: "root",
+    hostKeyCheckPolicy: HOST_KEY_CHECK_POLICY_NONE, // TODO: v0.5.x 时默认值改为 "strict"
   };
 };
 
@@ -275,6 +327,8 @@ const getSchema = ({ i18n = getI18n() }: { i18n: ReturnType<typeof getI18n> }) =
       key: z.string().max(20480).nullish(),
       keyPassphrase: z.string().nullish(),
       keyCertificate: z.string().max(20480).nullish(),
+      hostKeyCheckPolicy: z.enum([HOST_KEY_CHECK_POLICY_NONE, HOST_KEY_CHECK_POLICY_STRICT]),
+      hostKey: z.string().nullish(),
     })
     .superRefine((values, ctx) => {
       switch (values.authMethod) {
@@ -318,6 +372,25 @@ const getSchema = ({ i18n = getI18n() }: { i18n: ReturnType<typeof getI18n> }) =
                 code: "custom",
                 message: z.treeifyError(spKeyCertificate.error).errors.join(),
                 path: ["keyCertificate"],
+              });
+            }
+          }
+          break;
+      }
+
+      switch (values.hostKeyCheckPolicy) {
+        case HOST_KEY_CHECK_POLICY_STRICT:
+          {
+            const scHostKey = z
+              .string()
+              .nonempty()
+              .regex(/^(?:ssh-|ecdsa-|sk-)[\w.@+-]+[ \t]+[A-Za-z0-9+/]+={0,2}(?:[ \t]+.*)?$/, t("access.form.ssh_host_key.errmsg.invalid"));
+            const spHostKey = scHostKey.safeParse(values.hostKey);
+            if (!spHostKey.success) {
+              ctx.addIssue({
+                code: "custom",
+                message: z.treeifyError(spHostKey.error).errors.join(),
+                path: ["hostKey"],
               });
             }
           }

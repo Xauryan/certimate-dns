@@ -179,7 +179,8 @@
       },
       "key_algorithm": {
         "label": "私钥算法",
-        "placeholder": "请选择证书的私钥算法"
+        "placeholder": "请选择证书的私钥算法",
+        "not_recommended": "{{algorithm}}（不推荐）"
       },
       "key_content": {
         "label": "私钥文件（PEM 格式）",
@@ -401,7 +402,8 @@
       },
       "certificate_url": {
         "label": "证书文件 URL",
-        "placeholder": "请输入证书文件下载 URL"
+        "placeholder": "请输入证书文件下载 URL",
+        "skip_tls_verify": "下载证书时跳过 TLS 验证（不安全）"
       },
       "private_key_pem": {
         "label": "私钥文件（PEM 格式）",
@@ -416,7 +418,8 @@
       },
       "private_key_url": {
         "label": "私钥文件 URL",
-        "placeholder": "请输入私钥文件下载 URL"
+        "placeholder": "请输入私钥文件下载 URL",
+        "skip_tls_verify": "下载私钥时跳过 TLS 验证（不安全）"
       }
     }
   },
@@ -1351,6 +1354,19 @@
       },
       "baotawaf_console": {
         "guide": "需要堡塔云 WAF v5.7 或更高版本。"
+      },
+      "bitiful_deploy_target": {
+        "option": {
+          "certificate": {
+            "label": "替换指定证书"
+          }
+        }
+      },
+      "bitiful_certificate_name": {
+        "label": "缤纷云证书名称",
+        "placeholder": "请输入缤纷云证书名称",
+        "help": "提示：仅支持替换已上传的自定义证书，新证书加密算法须与原证书一致且包含所有正在使用该证书的域名。",
+        "tooltip": "这是什么？请参阅 <a href=\"https://console.bitiful.com/certificates\" target=\"_blank\">https://console.bitiful.com/certificates</a>"
       },
       "bunny_cdn_pull_zone_id": {
         "label": "Bunny CDN 拉取区域 ID",
