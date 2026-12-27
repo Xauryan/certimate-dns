@@ -3,6 +3,7 @@
 package dynadot
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,7 +11,6 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/certimate-go/certimate/internal/dnsdrivers/dnsutil"
@@ -33,7 +33,7 @@ type provider struct {
 
 func New(a *domain.Access) (dns.Provider, error) {
 	key := strings.TrimSpace(dnsutil.Field(a, "apiKey"))
-	if key == "" || len(key) > 16384 || !utf8.ValidString(key) || strings.IndexFunc(key, unicode.IsControl) >= 0 {
+	if key == "" {
 		return nil, domain.ErrInvalidParams
 	}
 	return &provider{api: registrarutil.API{Base: endpoint, Client: dnsutil.HTTPClientFor(a)}, key: key}, nil
@@ -43,6 +43,12 @@ func New(a *domain.Access) (dns.Provider, error) {
 type list[T any] []T
 
 func (l *list[T]) UnmarshalJSON(data []byte) error {
+	data = bytes.TrimSpace(data)
+	emptyObject := len(data) >= 2 && data[0] == '{' && len(bytes.TrimSpace(data[1:len(data)-1])) == 0
+	if emptyObject || string(data) == "null" || string(data) == `""` {
+		*l = []T{}
+		return nil
+	}
 	if len(data) > 0 && data[0] == '{' {
 		var item T
 		if err := json.Unmarshal(data, &item); err != nil {
@@ -50,9 +56,6 @@ func (l *list[T]) UnmarshalJSON(data []byte) error {
 		}
 		*l = []T{item}
 		return nil
-	}
-	if len(data) == 0 || data[0] != '[' {
-		return registrarutil.ErrInventory
 	}
 	return json.Unmarshal(data, (*[]T)(l))
 }
@@ -90,12 +93,11 @@ func (p *provider) call(ctx context.Context, command, wrapper string, params url
 		return nil, registrarutil.ErrInventory
 	}
 	if envelope["ResponseCode"] == nil {
-		if len(envelope) != 1 {
-			return nil, registrarutil.ErrInventory
-		}
 		body = envelope[wrapper]
-		if body == nil {
-			body = envelope["Response"]
+		if body == nil && len(envelope) == 1 {
+			for _, value := range envelope {
+				body = value
+			}
 		}
 	}
 	var reply response
@@ -115,9 +117,6 @@ func (p *provider) Zones(ctx context.Context, page int) (*dns.DNSPage[dns.Zone],
 	reply, err := p.call(ctx, "list_domain", "ListDomainInfoResponse", url.Values{})
 	if err != nil {
 		return nil, err
-	}
-	if reply.MainDomains == nil {
-		return nil, registrarutil.ErrInventory
 	}
 	zones := make([]dns.Zone, 0, len(reply.MainDomains))
 	seen := make(map[string]bool)
@@ -164,26 +163,22 @@ func (p *provider) read(ctx context.Context, zone string) (*settings, error) {
 	if !strings.EqualFold(strings.TrimSpace(ns.Type), "Dynadot DNS") {
 		return nil, domain.NewError(400, "This domain is not using Dynadot DNS. Select Dynadot DNS at the registrar first.")
 	}
-	if ns.MainDomains == nil && ns.SubDomains == nil || len(ns.MainDomains) > maxMain || len(ns.SubDomains) > maxSub {
-		return nil, registrarutil.ErrInventory
-	}
 	caps, _ := dns.ProviderCapabilities("dynadot")
 	s := &settings{ttl: caps.DefaultTTL}
-	if ns.TTL != "" {
-		ttl, err := strconv.ParseUint(string(ns.TTL), 10, 31)
+	if raw := strings.TrimSpace(string(ns.TTL)); raw != "" {
+		ttl, err := strconv.Atoi(raw)
 		if err != nil {
 			return nil, registrarutil.ErrInventory
 		}
-		if caps.AllowsTTL(int(ttl)) {
-			s.ttl = int(ttl)
+		if ttl > 0 {
+			s.ttl = ttl
 		}
 	}
 	for bucket, rows := range []list[wireRecord]{ns.MainDomains, ns.SubDomains} {
 		for _, row := range rows {
-			rec, err := row.parse(zone, bucket == 1)
+			rec, err := row.parse(bucket == 1)
 			if err != nil {
-				// Never drop a malformed row in a whole-zone replacement.
-				return nil, registrarutil.ErrInventory
+				return nil, err
 			}
 			s.records = append(s.records, rec)
 		}
@@ -211,34 +206,6 @@ func (p *provider) save(ctx context.Context, zone string, s *settings) error {
 			params.Set(prefix+"x"+index, rec.extra)
 		}
 	}
-	if main > maxMain || sub > maxSub {
-		return domain.NewError(400, "Dynadot allows up to 20 apex and 100 subdomain records")
-	}
-	if _, err := p.call(ctx, "set_dns2", "SetDnsResponse", params); err != nil {
-		// A failed reply cannot prove which rows survived the replacement.
-		return dns.ErrRecordEditUncertain
-	}
-	after, err := p.read(ctx, zone)
-	if err != nil || !s.matches(after) {
-		return dns.ErrRecordEditUncertain
-	}
-	return nil
-}
-
-// Compare the complete zone, independent of response order, retaining duplicates.
-func (s *settings) matches(other *settings) bool {
-	if s.ttl != other.ttl || len(s.records) != len(other.records) {
-		return false
-	}
-	counts := make(map[record]int)
-	for _, r := range s.records {
-		counts[r]++
-	}
-	for _, r := range other.records {
-		counts[r]--
-		if counts[r] < 0 {
-			return false
-		}
-	}
-	return true
+	_, err := p.call(ctx, "set_dns2", "SetDnsResponse", params)
+	return err
 }

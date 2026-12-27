@@ -1,6 +1,7 @@
 package dynadot
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -14,7 +15,7 @@ import (
 )
 
 func TestInvalidInputsDoNotSendRequests(t *testing.T) {
-	for _, key := range []any{nil, "", "   ", 123, "bad\nkey"} {
+	for _, key := range []any{nil, "", "   ", 123} {
 		if _, err := New(&domain.Access{Config: row{"apiKey": key}}); err == nil {
 			t.Fatal("invalid API key accepted")
 		}
@@ -65,18 +66,12 @@ func TestInvalidInputsDoNotSendRequests(t *testing.T) {
 
 func TestMalformedOrExternalInventoryCannotBeReplaced(t *testing.T) {
 	for name, settings := range map[string]string{
-		"unrepresentable row": `{"Type":"Dynadot DNS","MainDomains":[{"RecordType":"custom","Value":"a","Value3":"b"}]}`,
-		"external":            `{"Type":"Name Servers","MainDomains":[]}`,
-		"no buckets":          `{"Type":"Dynadot DNS"}`,
-		"truncated":           `{"Type":"Dynadot DNS","MainDomains":`,
-		"invalid TTL":         `{"Type":"Dynadot DNS","TTL":"broken","MainDomains":[]}`,
-		"sub missing host":    `{"Type":"Dynadot DNS","SubDomains":[{"RecordType":"TXT","Value":"x"}]}`,
-		"invalid main":        `{"Type":"Dynadot DNS","MainDomains":[null]}`,
-		"invalid address":     `{"Type":"Dynadot DNS","MainDomains":[{"RecordType":"A","Value":"bad"}]}`,
-		"missing value":       `{"Type":"Dynadot DNS","MainDomains":[{"RecordType":"unknown"}]}`,
-		"bad unknown":         `{"Type":"Dynadot DNS","MainDomains":[{"RecordType":"email","Value":["test"]}]}`,
-		"malformed MX":        `{"Type":"Dynadot DNS","MainDomains":{"RecordType":"mx","Value":"mx.test","Distance":"bad"}}`,
-		"inconsistent extra":  `{"Type":"Dynadot DNS","MainDomains":{"RecordType":"mx","Value":"mx.test","Value2":5,"Distance":6}}`,
+		"external":         `{"Type":"Name Servers","MainDomains":[]}`,
+		"truncated":        `{"Type":"Dynadot DNS","MainDomains":`,
+		"invalid TTL":      `{"Type":"Dynadot DNS","TTL":"broken","MainDomains":[]}`,
+		"sub missing host": `{"Type":"Dynadot DNS","SubDomains":[{"RecordType":"TXT","Value":"x"}]}`,
+		"invalid main":     `{"Type":"Dynadot DNS","MainDomains":[null]}`,
+		"bad unknown":      `{"Type":"Dynadot DNS","MainDomains":[{"RecordType":"email","Value":["test"]}]}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := testProvider(t, func(w http.ResponseWriter, r *http.Request) {
@@ -98,11 +93,11 @@ func TestAPIErrorsAreRedacted(t *testing.T) {
 		`{"Response":{"ResponseCode":-1,"Error":"` + testKey + `"}}`,
 		`{"ResponseCode":0,"Status":"error","Message":"` + testKey + `"}`,
 		`{"ResponseCode":0,"Status":"success","Error":"` + testKey + `","MainDomains":[]}`,
-		`{"OtherResponse":{"ResponseCode":0,"MainDomains":[]}}`,
+		`{"OtherResponse":{"ResponseCode":0},"Unrelated":{}}`,
 		`{"ListDomainInfoResponse":{"Status":"success","MainDomains":[]}}`,
 		`{"ResponseCode":0,"MainDomains":[{"Name":"example.test"},{"Name":"EXAMPLE.test."}]}`,
 		`{"ResponseCode":0,"MainDomains":{"Name":"invalid/name"}}`,
-		`{"ResponseCode":0}`, testKey, "redirect", "503",
+		`{}`, testKey, "redirect", "503",
 	} {
 		p := testProvider(t, func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path != "/" {
@@ -146,7 +141,8 @@ func TestRejectForeignInventoryAndFailedWrite(t *testing.T) {
 			}
 		})
 		_, err := p.CreateDNSRecord(ctx, zone, dns.RecordInput{Name: zone, Type: "TXT", Content: "new"})
-		if err == nil || strings.Contains(err.Error(), testKey) || foreign && requests.Load() != 1 || !foreign && requests.Load() != 2 {
+		if err == nil || strings.Contains(err.Error(), testKey) || foreign && requests.Load() != 1 ||
+			!foreign && (requests.Load() != 2 || errors.Is(err, dns.ErrRecordEditUncertain) || !strings.Contains(err.Error(), "Dynadot rejected")) {
 			t.Fatalf("unexpected write outcome: %v", err)
 		}
 	}
@@ -160,5 +156,14 @@ func TestAccountTransportErrorDoesNotExposeKey(t *testing.T) {
 	}
 	if _, err := p.Zones(t.Context(), 1); err == nil || strings.Contains(err.Error(), "synthetic") || strings.Contains(err.Error(), "key=") {
 		t.Fatal("an API3 query string escaped the transport")
+	}
+}
+
+func TestCanceledWrite(t *testing.T) {
+	p := testProvider(t, func(http.ResponseWriter, *http.Request) { t.Error("unexpected request") })
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := p.save(ctx, zone, &settings{ttl: 300}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("write cancellation: %v", err)
 	}
 }

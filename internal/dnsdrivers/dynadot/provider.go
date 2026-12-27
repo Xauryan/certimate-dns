@@ -32,7 +32,7 @@ func (p *provider) ZoneDetails(ctx context.Context, zone string) (*dns.ZoneDetai
 }
 
 // Keep indices aligned with the unfiltered wire rows. Number identical records
-// before pagination and filtering. An ambiguous duplicate cannot be edited.
+// before pagination and filtering. Only the final occurrence disappears on edit.
 func (s *settings) views(zone string) []dns.DNSRecord {
 	counts := make(map[record]int)
 	for _, r := range s.records {
@@ -44,18 +44,18 @@ func (s *settings) views(zone string) []dns.DNSRecord {
 		if managed[r.kind] == "" {
 			continue
 		}
-		if counts[r] > 1 {
-			seen[r]++
-		}
 		rows[i] = r.view(zone, s.ttl, seen[r])
-		rows[i].ReadOnly = counts[r] > 1
+		seen[r]++
+		if seen[r] < counts[r] {
+			rows[i].LastOccurrenceID = r.id(zone, counts[r]-1)
+		}
 	}
 	return rows
 }
 
 func (p *provider) DNSRecords(ctx context.Context, zone string, page int, filter string) (*dns.DNSPage[dns.DNSRecord], error) {
 	z, err := dnsutil.ZoneName(zone)
-	if err != nil || !dnsutil.ValidPage(page) || !validText(filter) {
+	if err != nil || !dnsutil.ValidPage(page) {
 		return nil, dns.ErrInvalidDNSRequest
 	}
 	s, err := p.read(ctx, z)
@@ -75,7 +75,11 @@ func (p *provider) DNSRecords(ctx context.Context, zone string, page int, filter
 			items = append(items, r)
 		}
 	}
-	return dnsutil.SlicePage(items, page)
+	out, err := dnsutil.SlicePage(items, page)
+	if err == nil {
+		out.ZoneTTL = s.ttl
+	}
+	return out, err
 }
 
 func (p *provider) CreateDNSRecord(ctx context.Context, zone string, in dns.RecordInput) (string, error) {
@@ -143,9 +147,6 @@ func (p *provider) change(ctx context.Context, zone, id string, apply func(strin
 	}
 	for i, r := range s.views(z) {
 		if r.ID == id {
-			if r.ReadOnly {
-				return "", dns.ErrRecordEditConflict
-			}
 			return apply(z, s, i, r)
 		}
 	}
@@ -155,16 +156,26 @@ func (p *provider) change(ctx context.Context, zone, id string, apply func(strin
 func (p *provider) put(ctx context.Context, zone string, s *settings, index int, next record, ttl int) (string, error) {
 	want := next.view(zone, ttl, 0)
 	input := dns.RecordInput{Type: want.Type, Content: want.Content, Priority: want.Priority}
+	apex, count := next.host == "@", 0
 	for i, existing := range s.records {
-		if i != index && dnsutil.RecordDestinationConflict(existing.view(zone, s.ttl, 0), "", want.Name, input) {
+		if i == index {
+			continue
+		}
+		if (existing.host == "@") == apex {
+			count++
+		}
+		if managed[existing.kind] != "" && dnsutil.RecordDestinationConflict(existing.view(zone, s.ttl, 0), "", want.Name, input) {
 			return "", dns.ErrRecordEditConflict
 		}
 	}
-	if index >= 0 && (s.records[index].host == "@") != (next.host == "@") {
+	if index >= 0 && (s.records[index].host == "@") != apex {
 		s.records = append(s.records[:index], s.records[index+1:]...)
 		index = -1
 	}
 	if index < 0 {
+		if apex && count >= maxMain || !apex && count >= maxSub {
+			return "", domain.NewError(400, "Dynadot allows up to 20 apex and 100 subdomain records")
+		}
 		s.records = append(s.records, next)
 	} else {
 		s.records[index] = next

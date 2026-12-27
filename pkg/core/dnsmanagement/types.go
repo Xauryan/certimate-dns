@@ -28,6 +28,8 @@ type DNSRecord struct {
 	Weight      *int   `json:"weight,omitempty"`
 	Priority    *int   `json:"priority,omitempty"`
 	Proxied     bool   `json:"proxied"`
+	// For identical, consecutively numbered copies, this ID disappears when one is replaced.
+	LastOccurrenceID string `json:"lastOccurrenceId,omitempty"`
 }
 
 type PageInfo struct {
@@ -36,8 +38,9 @@ type PageInfo struct {
 }
 
 type DNSPage[T any] struct {
-	Items []T      `json:"result"`
-	Info  PageInfo `json:"result_info"`
+	ZoneTTL int      `json:"zoneTTL,omitempty"` // Current zone-wide TTL, including on empty record pages.
+	Items   []T      `json:"result"`
+	Info    PageInfo `json:"result_info"`
 }
 
 type RecordInput struct {

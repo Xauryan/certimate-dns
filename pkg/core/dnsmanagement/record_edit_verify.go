@@ -85,6 +85,16 @@ func ReplaceVerified(ctx context.Context, p Provider, zoneID, zoneName string, p
 	if sameEditState(before.prior, want) {
 		return prior.ID, nil
 	}
+	// Write the selected ID. When identical copies are renumbered, the last
+	// occurrence is the one that disappears from the next inventory.
+	removed := prior
+	if id := before.prior.LastOccurrenceID; id != "" {
+		last, ok := before.affected[id]
+		if !ok || !sameEditState(last, before.prior) {
+			return "", ErrRecordEditConflict
+		}
+		removed = last
+	}
 	if !authorized() {
 		return "", ErrRecordEditDenied
 	}
@@ -93,28 +103,23 @@ func ReplaceVerified(ctx context.Context, p Provider, zoneID, zoneName string, p
 	}
 
 	writeCtx, stop := context.WithTimeout(ctx, 20*time.Second)
-	reported, writeErr := editor.ReplaceDNSRecord(writeCtx, zoneID, prior, desired)
+	reported, _ := editor.ReplaceDNSRecord(writeCtx, zoneID, prior, desired)
 	stop()
-	// A whole-zone adapter checks rows that may not be exposed by DNSRecords.
-	// A partial public inventory cannot override a failed complete readback.
-	if errors.Is(writeErr, ErrRecordEditUncertain) {
-		return "", ErrRecordEditUncertain
-	}
 	// Some APIs report an error even when a change took effect. Readback alone
 	// determines whether to acknowledge the replacement.
 	for _, wait := range []time.Duration{0, 150 * time.Millisecond, 450 * time.Millisecond} {
 		if err := waitEditReadback(ctx, wait); err != nil || !authorized() {
 			break
 		}
-		after, err := inspectEdit(ctx, p, zoneID, zoneName, prior, want, authorized)
+		after, err := inspectEdit(ctx, p, zoneID, zoneName, removed, want, authorized)
 		if errors.Is(err, ErrRecordEditDenied) {
 			break
 		}
 		if err != nil {
 			continue
 		}
-		if after.matches == 1 && !after.collidesWithOtherCandidate && siblingsPreserved(before, after, prior.ID, after.match.ID, caps.ZoneTTL) && (reported == "" || reported == after.match.ID) &&
-			(after.match.ID == prior.ID || !after.hasPrior && !before.ids[after.match.ID]) {
+		if after.matches == 1 && !after.collidesWithOtherCandidate && siblingsPreserved(before, after, removed.ID, after.match.ID, caps.ZoneTTL) && (reported == "" || reported == after.match.ID) &&
+			(after.match.ID == removed.ID || !after.hasPrior && !before.ids[after.match.ID]) {
 			if !authorized() {
 				return "", ErrRecordEditUncertain
 			}

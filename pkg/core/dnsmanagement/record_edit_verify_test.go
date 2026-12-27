@@ -159,6 +159,7 @@ func TestReplaceVerifiedAmbiguousReadback(t *testing.T) {
 			return "", nil
 		}},
 		{"unchanged after timeout", func(f *editFake, r DNSRecord, w RecordInput) (string, error) { return "", context.DeadlineExceeded }},
+		{"uncertain reply", func(f *editFake, r DNSRecord, w RecordInput) (string, error) { return "", ErrRecordEditUncertain }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

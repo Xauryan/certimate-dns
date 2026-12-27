@@ -1,8 +1,7 @@
 package dynadot
 
 import (
-	"bytes"
-	"encoding/json"
+	"cmp"
 	"fmt"
 	"net/netip"
 	"net/url"
@@ -19,77 +18,68 @@ import (
 )
 
 var (
-	recordType = regexp.MustCompile("^[a-z][a-z0-9_-]*$")
-	recordID   = regexp.MustCompile("^[0-9a-f]{64}$")
-	managed    = map[string]string{
+	recordID = regexp.MustCompile("^[0-9a-f]{64}$")
+	managed  = map[string]string{
 		"a": "A", "aaaa": "AAAA", "cname": "CNAME", "txt": "TXT", "mx": "MX", "srv": "SRV",
 		"forward": "REDIRECT_URL", "stealth": "FORWARD_URL",
 	}
 )
 
-type wireRecord struct {
-	RecordType, Subhost, Subdomain                     string
-	Value, Value2, Distance, ForwardType, Title, Alias selfhostutil.Text
-	Priority, Weight, Port                             selfhostutil.Text
+// API3 sometimes uses objects or other placeholders for unused fields.
+type auxiliary string
+
+func (a auxiliary) trim() string { return strings.TrimSpace(string(a)) }
+
+func (a *auxiliary) UnmarshalJSON(data []byte) error {
+	var text selfhostutil.Text
+	_ = text.UnmarshalJSON(data)
+	*a = auxiliary(text)
+	if a.trim() == "" {
+		*a = ""
+	}
+	return nil
 }
 
-// A previously unseen data field may be essential to a record. Refuse to
-// serialize a lossy zone instead of silently discarding it during set_dns2.
-func (r *wireRecord) UnmarshalJSON(data []byte) error {
-	type fields wireRecord
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	return decoder.Decode((*fields)(r))
+type wireRecord struct {
+	RecordType                                  string
+	Value                                       selfhostutil.Text
+	Subhost, Subdomain, Priority, Weight, Port  auxiliary
+	Value2, Distance, ForwardType, Title, Alias auxiliary
 }
 
 type record struct {
 	host, kind, value, extra string
 }
 
-func (row wireRecord) parse(zone string, sub bool) (record, error) {
-	r := record{host: "@", kind: strings.ToLower(row.RecordType), value: string(row.Value)}
-	if !recordType.MatchString(r.kind) || row.Subhost != "" && row.Subdomain != "" && !strings.EqualFold(row.Subhost, row.Subdomain) {
-		return record{}, registrarutil.ErrInventory
-	}
-	host := row.Subhost
-	if host == "" {
-		host = row.Subdomain
-	}
+func (row wireRecord) parse(sub bool) (record, error) {
+	r := record{host: "@", kind: strings.TrimSpace(row.RecordType), value: string(row.Value),
+		extra: string(cmp.Or(row.Value2, row.Distance, row.ForwardType, row.Title, row.Alias))}
 	if sub {
-		if host == "" || host == "@" || strings.HasSuffix(host, ".") {
-			return record{}, registrarutil.ErrInventory
-		}
-		var err error
-		r.host, err = dnsutil.RelativeName(dnsutil.FullName(host, zone), zone)
-		if err != nil || r.host == "@" {
-			return record{}, registrarutil.ErrInventory
-		}
-	} else if host != "" && host != "@" {
+		r.host = cmp.Or(row.Subhost, row.Subdomain).trim()
+	}
+	if r.kind == "" || sub && (r.host == "" || r.host == "@") {
 		return record{}, registrarutil.ErrInventory
 	}
-	for _, field := range []selfhostutil.Text{row.Value2, row.Distance, row.ForwardType, row.Title, row.Alias} {
-		if field != "" {
-			if r.extra != "" && r.extra != string(field) {
-				return record{}, registrarutil.ErrInventory
-			}
-			r.extra = string(field)
-		}
+	kind := strings.ToLower(r.kind)
+	if managed[kind] == "" {
+		return r, nil
 	}
-	if row.Priority != "" || row.Weight != "" || row.Port != "" {
-		if r.kind != "srv" || row.Priority == "" || row.Weight == "" || row.Port != "" && r.extra != "" && string(row.Port) != r.extra {
-			return record{}, registrarutil.ErrInventory
-		}
-		if r.extra == "" {
-			r.extra = string(row.Port)
-		}
-		r.value = strings.Join([]string{string(row.Priority), string(row.Weight), r.extra, r.value}, " ")
+	r.kind, r.host = kind, strings.ToLower(r.host)
+	if kind != "txt" {
+		r.value = strings.TrimSpace(r.value)
+	}
+	if kind != "stealth" {
+		r.extra = strings.TrimSpace(r.extra)
+	}
+	if kind == "srv" && row.Priority != "" && row.Weight != "" && len(strings.Fields(r.value)) == 1 {
+		r.value = strings.Join([]string{row.Priority.trim(), row.Weight.trim(), cmp.Or(r.extra, row.Port.trim()), r.value}, " ")
 		r.extra = ""
 	}
-	if r.kind == "mx" && r.extra == "" {
-		r.extra = "0"
+	if (kind == "mx" || kind == "cname") && r.value != "." {
+		r.value = strings.TrimSuffix(r.value, ".")
 	}
-	if err := r.validate(); err != nil {
-		return record{}, err
+	if kind == "mx" {
+		r.extra = cmp.Or(r.extra, "0")
 	}
 	return r, nil
 }
@@ -187,7 +177,7 @@ func prepare(zone string, in dns.RecordInput, old record) (record, error) {
 	case "FORWARD_URL":
 		r.kind, r.extra = "stealth", zone
 	}
-	if r.kind == old.kind && r.kind != "mx" {
+	if r.kind == old.kind && r.kind != "mx" && old.extra != "" {
 		r.extra = old.extra
 	}
 	if err := r.validate(); err != nil {
@@ -198,13 +188,16 @@ func prepare(zone string, in dns.RecordInput, old record) (record, error) {
 
 // Bind the ID to the zone and the exact provider fields, including invisible
 // redirect settings. A stale ID never falls back to a similarly named row.
+func (r record) id(zone string, occurrence int) string {
+	return selfhostutil.ID(zone, r.host, r.kind, r.value+"\x00"+r.extra+"\x00"+strconv.Itoa(occurrence))
+}
+
 func (r record) view(zone string, ttl, occurrence int) dns.DNSRecord {
-	id := selfhostutil.ID(zone, r.host, r.kind, r.value+"\x00"+r.extra+"\x00"+strconv.Itoa(occurrence))
 	content := r.value
 	if r.kind == "mx" {
 		content = r.extra + " " + r.value
 	}
 	typ := managed[r.kind]
-	return dns.DNSRecord{ID: id, Name: dnsutil.FullName(r.host, zone), Type: typ, Content: content,
+	return dns.DNSRecord{ID: r.id(zone, occurrence), Name: dnsutil.FullName(r.host, zone), Type: typ, Content: content,
 		Priority: dnsutil.MXPriority(typ, content), TTL: ttl, Line: "default", Status: "active"}
 }

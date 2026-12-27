@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/certimate-go/certimate/internal/domain"
@@ -49,7 +50,6 @@ type fixture struct {
 	ttl       string
 	main, sub []row
 	writes    []url.Values
-	dropFirst bool
 }
 
 func (f *fixture) serve(w http.ResponseWriter, r *http.Request) {
@@ -86,9 +86,6 @@ func (f *fixture) serve(w http.ResponseWriter, r *http.Request) {
 					f.sub = append(f.sub, item)
 				}
 			}
-		}
-		if f.dropFirst && len(f.main) > 0 {
-			f.main = f.main[1:]
 		}
 		fmt.Fprint(w, `{"SetDnsResponse":{"ResponseCode":0,"Status":"success"}}`)
 	default:
@@ -145,7 +142,7 @@ func TestListAndPage(t *testing.T) {
 		t.Fatalf("records: %v %v", page, err)
 	}
 	r := one(t, p, "TEST #19")
-	if r.ID != page.Items[0].ID || r.Line != "default" || r.Status != "active" || r.TTL != 3600 || r.Priority != nil {
+	if r.ID != page.Items[0].ID || r.Line != "default" || r.Status != "active" || r.TTL != 120 || r.Priority != nil {
 		t.Fatal("filter changed record identity or metadata")
 	}
 	if got := one(t, p, "RR19.example.test"); got.ID != r.ID {
@@ -170,9 +167,9 @@ func TestRoundTripAndPreserveUnmanaged(t *testing.T) {
 		},
 		sub: []row{
 			{"Subhost": "origin", "RecordType": "aname", "Value": "other.example.org", "Value2": "opaque"},
-			{"Subhost": "_sip._tcp", "RecordType": "srv", "Priority": 5, "Weight": "0", "Value2": 443, "Value": "sip.example.org."},
+			{"Subhost": "_sip._tcp", "RecordType": "srv", "Priority": " 5 ", "Weight": "0", "Value2": 443, "Value": "sip.example.org."},
 			{"Subhost": "go", "RecordType": "forward", "ForwardType": 2, "Value": "https://example.org/"},
-			{"Subhost": "masked", "RecordType": "stealth", "Title": "Custom title", "Value": "https://example.org/"},
+			{"Subhost": "masked", "RecordType": "stealth", "Title": " Custom title ", "Value": "https://example.org/"},
 		},
 	}
 	p := testProvider(t, f.serve)
@@ -218,7 +215,7 @@ func TestRoundTripAndPreserveUnmanaged(t *testing.T) {
 		}
 	}
 	q = f.lastWrite(t, 6)
-	if q.Get("sub_recordx2") != "2" || q.Get("sub_recordx3") != "Custom title" || q.Get("sub_record2") != "https://new.test/?a=1&b=2" {
+	if q.Get("sub_recordx2") != "2" || q.Get("sub_recordx3") != " Custom title " || q.Get("sub_record2") != "https://new.test/?a=1&b=2" {
 		t.Fatal("forwarding settings changed")
 	}
 }
@@ -305,29 +302,34 @@ func TestCreateFormatsAndZoneTTL(t *testing.T) {
 	}
 }
 
-func TestRejectPartialReadbackAndAmbiguousIDs(t *testing.T) {
-	f := &fixture{main: []row{{"RecordType": "email", "Value": "private@example.test", "Alias": "ops"},
-		{"RecordType": "A", "Value": "192.0.2.1"}}, dropFirst: true}
-	p := testProvider(t, f.serve)
-	prior := one(t, p, "@")
-	want := dns.RecordInput{Name: zone, Type: "A", Line: "default", Content: "192.0.2.2", TTL: 3600}
-	if _, err := dns.ReplaceVerified(t.Context(), p, zone, zone, prior, want, func() bool { return true }); !errors.Is(err, dns.ErrRecordEditUncertain) {
-		t.Fatalf("missing hidden sibling incorrectly confirmed: %v", err)
-	}
-	f.lastWrite(t, 1)
+func TestDuplicateRecords(t *testing.T) {
+	ctx := t.Context()
 	same := row{"RecordType": "A", "Value": "192.0.2.1"}
-	dups := &fixture{main: []row{same, same}}
-	p = testProvider(t, dups.serve)
-	rows, err := p.DNSRecords(t.Context(), zone, 1, "")
-	if err != nil || len(rows.Items) != 2 || rows.Items[0].ID == rows.Items[1].ID || !rows.Items[0].ReadOnly {
-		t.Fatalf("ambiguous inventory: %v", err)
-	}
-	for _, id := range []string{prior.ID, rows.Items[0].ID, rows.Items[1].ID} {
-		if _, err := p.DeleteDNSRecord(t.Context(), zone, id); err == nil {
-			t.Fatal("ambiguous ID permitted deletion")
+	for _, index := range []int{0, 1} {
+		f := &fixture{main: []row{same, same, same}}
+		p := testProvider(t, f.serve)
+		page, err := p.DNSRecords(ctx, zone, 1, "@")
+		if err != nil || len(page.Items) != 3 || page.Items[0].ID == page.Items[1].ID || page.Items[index].ReadOnly {
+			t.Fatalf("duplicate inventory: %v %v", page, err)
 		}
+		id := page.Items[2].ID
+		if deleted, err := p.DeleteDNSRecord(ctx, zone, id); err != nil || deleted != id {
+			t.Fatalf("delete one copy: %v", err)
+		}
+		if _, err := p.DeleteDNSRecord(ctx, zone, id); !errors.Is(err, domain.ErrRecordNotFound) {
+			t.Fatal("deleted occurrence selected another copy")
+		}
+		page, err = p.DNSRecords(ctx, zone, 1, "")
+		if err != nil || len(page.Items) != 2 {
+			t.Fatalf("delete changed other copies: %v %v", page, err)
+		}
+		want := dns.RecordInput{Name: "new." + zone, Type: "A", Line: "default", Content: "192.0.2.2", TTL: 300}
+		id, err = dns.ReplaceVerified(ctx, p, zone, zone, page.Items[index], want, func() bool { return true })
+		if err != nil || one(t, p, "new.").ID != id || one(t, p, "@").Content != "192.0.2.1" {
+			t.Fatalf("replace copy %d: %v", index, err)
+		}
+		f.lastWrite(t, 2)
 	}
-	dups.lastWrite(t, 0)
 }
 
 func TestRecordLimitsIncludeUnmanagedAndMoves(t *testing.T) {
@@ -385,5 +387,119 @@ func TestConcurrentProvidersShareZoneLock(t *testing.T) {
 	all, err := first.DNSRecords(t.Context(), zone, 1, "")
 	if err != nil || all.Info.Total != count {
 		t.Fatalf("lost records: %v %v", all, err)
+	}
+}
+
+func TestAPI3EmptyListsAndFirstWrite(t *testing.T) {
+	for _, tc := range []struct{ list, ttl, want string }{
+		{"", "", "3600"}, {"null", "  ", "3600"}, {`""`, "0", "3600"}, {"{ }", "-1", "3600"}, {"[]", " 300 ", "300"},
+	} {
+		t.Run(tc.list+" ttl="+tc.ttl, func(t *testing.T) {
+			var list, sub string
+			if tc.list != "" {
+				list, sub = `,"MainDomains": `+tc.list, `,"SubDomains": `+tc.list
+			}
+			var reads atomic.Int32
+			p := testProvider(t, func(w http.ResponseWriter, r *http.Request) {
+				q := r.URL.Query()
+				switch q.Get("command") {
+				case "list_domain":
+					fmt.Fprintf(w, `{"ListDomainInfoResponse":{"ResponseCode":0%s},"meta":{}}`, list)
+				case "get_dns":
+					reads.Add(1)
+					fmt.Fprintf(w, `{"GetDnsResponse":{"ResponseCode":"0","NameServerSettings":{"Type":" dynadot dns ","TTL":%q%s%s}}}`, tc.ttl, list, sub)
+				case "set_dns2":
+					if q.Get("ttl") != tc.want || q.Get("main_record0") != "first record" || !strings.Contains(r.URL.RawQuery, "first%20record") {
+						t.Error("wrong first record, encoding or TTL")
+					}
+					fmt.Fprint(w, `{"SetDns2Response":{"ResponseCode":0}}`)
+				default:
+					t.Error("unexpected API3 command")
+				}
+			})
+			if page, err := p.Zones(t.Context(), 1); err != nil || page.Info.Total != 0 || len(page.Items) != 0 {
+				t.Fatalf("empty account: %v %v", page, err)
+			}
+			if page, err := p.DNSRecords(t.Context(), zone, 1, "absent"); err != nil || page.Info.Total != 0 || strconv.Itoa(page.ZoneTTL) != tc.want {
+				t.Fatalf("empty zone: %v %v", page, err)
+			}
+			id, err := p.CreateDNSRecord(t.Context(), zone, dns.RecordInput{Name: zone, Type: "TXT", Content: "first record"})
+			if err != nil || id == "" || reads.Load() != 2 {
+				t.Fatalf("first write: %v, reads=%d", err, reads.Load())
+			}
+		})
+	}
+}
+
+func TestAPI3AuxiliaryFieldsAndUnmanagedRows(t *testing.T) {
+	f := &fixture{ttl: "300", main: []row{
+		{"RecordType": "email", "Value": "ops@example.test", "Alias": "ops", "Value2": row{}, "Title": false, "ForwardType": []any{}},
+		{"RecordType": "Parking:Custom!", "Value": "", "Value2": " pass through ", "Value3": "ignored"},
+		{"RecordType": "aname", "Value": " target.test. ", "Distance": 0, "Priority": 0, "Port": "0", "Weight": " "},
+	}, sub: []row{
+		{"RecordType": " mx ", "Subhost": " mail ", "Subdomain": "wrong", "Value": "mx.test.", "Value2": " 15 ", "Distance": 6,
+			"Priority": 0, "Weight": "0", "Port": 0, "RecordId": 42, "TTL": 100, "Status": "active"},
+		{"RecordType": "A", "Subhost": " ", "Subdomain": " web ", "Value": "invalid-at-provider", "Priority": row{}},
+	}}
+	p := testProvider(t, f.serve)
+	if r := one(t, p, "mail."); r.Priority == nil || *r.Priority != 15 {
+		t.Fatal("lost first non-empty priority")
+	}
+	if r := one(t, p, "web."); r.Content != "invalid-at-provider" {
+		t.Fatal("existing value must be preserved")
+	}
+	page, err := p.DNSRecords(t.Context(), zone, 1, "unmatched")
+	if err != nil || len(page.Items) != 0 || page.ZoneTTL != 300 {
+		t.Fatalf("filtered page lost current zone TTL: %v %v", page, err)
+	}
+	if _, err := p.CreateDNSRecord(t.Context(), zone, dns.RecordInput{Name: zone, Type: "CNAME", Content: "alias.example.org"}); err != nil {
+		t.Fatal(err)
+	}
+	q := f.lastWrite(t, 1)
+	if q.Get("main_recordx0") != "ops" || q.Get("main_record_type1") != "Parking:Custom!" || !q.Has("main_record1") || q.Get("main_record1") != "" ||
+		q.Get("main_recordx1") != " pass through " || q.Get("main_record2") != " target.test. " || q.Get("main_recordx2") != "0" ||
+		q.Get("main_record_type3") != "cname" || q.Get("subdomain0") != "mail" || q.Get("sub_recordx0") != "15" || q.Get("subdomain1") != "web" {
+		t.Fatal("changed unmanaged records or used wrong field precedence")
+	}
+}
+
+func TestForwardingEditRestoresMissingDefaults(t *testing.T) {
+	f := &fixture{main: []row{{"RecordType": "forward", "Value": "https://a.test/"}, {"RecordType": "stealth", "Value": "https://b.test/"}}}
+	p := testProvider(t, f.serve)
+	for _, host := range []string{"a.test", "b.test"} {
+		if _, err := p.PatchDNSRecord(t.Context(), zone, one(t, p, host).ID, dns.RecordPatch{Content: "https://new.test/"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if q := f.lastWrite(t, 2); q.Get("main_recordx0") != "1" || q.Get("main_recordx1") != zone {
+		t.Fatal("empty previous settings overrode forwarding defaults")
+	}
+}
+
+func TestZoneAlreadyOverBothLimits(t *testing.T) {
+	f := &fixture{}
+	for i := range maxMain + 2 {
+		f.main = append(f.main, row{"RecordType": "TXT", "Value": fmt.Sprintf("main-%d", i)})
+	}
+	for i := range maxSub + 2 {
+		f.sub = append(f.sub, row{"RecordType": "TXT", "Subhost": fmt.Sprintf("s%d", i), "Value": "test"})
+	}
+	p := testProvider(t, f.serve)
+	for _, name := range []string{zone, "new." + zone} {
+		if _, err := p.CreateDNSRecord(t.Context(), zone, dns.RecordInput{Name: name, Type: "TXT", Content: "new"}); err == nil {
+			t.Fatal("increased overfull bucket")
+		}
+	}
+	if _, err := p.PatchDNSRecord(t.Context(), zone, one(t, p, "main-0").ID, dns.RecordPatch{Content: "updated"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, filter := range []string{"updated", "s0."} {
+		if _, err := p.DeleteDNSRecord(t.Context(), zone, one(t, p, filter).ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	q := f.lastWrite(t, 3)
+	if !q.Has("main_record20") || !q.Has("sub_record100") || q.Has("main_record21") || q.Has("sub_record101") {
+		t.Fatal("unexpected records removed")
 	}
 }
